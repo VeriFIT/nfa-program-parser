@@ -70,6 +70,10 @@ public:
     return Bdd{Cudd_bddOr(manager, node_, rhs.node_)};
   }
   Bdd operator!() const { return Bdd{Cudd_Not(node_)}; }
+  /// Quantifies the variables of the conjunction @p cube existentially.
+  Bdd exists(const Bdd &cube) const {
+    return Bdd{Cudd_bddExistAbstract(manager, node_, cube.node_)};
+  }
   bool is_zero() const { return node_ == Cudd_ReadLogicZero(manager); }
 
 private:
@@ -426,6 +430,21 @@ bool is_included(const SymNfa &smaller, const SymNfa &bigger) {
   return true;
 }
 
+/// The NFA of @p nfa whose guards do not depend on @p vars.
+SymNfa exists(const SymNfa &nfa, const std::vector<unsigned> &vars) {
+  Bdd cube{Bdd::one()};
+  for (const unsigned var : vars) {
+    cube = cube & Bdd::var(var);
+  }
+  SymNfa result{nfa};
+  for (auto &moves : result.post) {
+    for (auto &[target, guard] : moves) {
+      guard = guard.exists(cube);
+    }
+  }
+  return result;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -449,8 +468,11 @@ int main(int argc, char **argv) {
   manager = Cudd_Init(0, 0, CUDD_UNIQUE_SLOTS, CUDD_CACHE_SLOTS, 0);
 
   Instance<SymNfa> inst;
+  // The variables of the inputs, which 'exists' may quantify.
+  static std::size_t num_of_vars{0};
   inst.load = [](const std::vector<std::string> &files) {
     const bench::bits::Inputs inputs{bench::bits::load(files)};
+    num_of_vars = inputs.variables.size();
     return bench::measure("construction", [&] {
       std::vector<SymNfa> nfas{};
       for (const bench::bits::Automaton &aut : inputs.automata) {
@@ -512,6 +534,14 @@ int main(int argc, char **argv) {
     return included;
   };
 
+  inst.exists = [](const SymNfa &nfa, const std::vector<unsigned> &vars) {
+    for (const unsigned var : vars) {
+      if (var >= num_of_vars) {
+        throw std::runtime_error("exists: no variable " + std::to_string(var));
+      }
+    }
+    return bench::measure("exists", [&] { return exists(nfa, vars); });
+  };
   if (matasc::is_script(program)) {
     return run_script(program, inst, automata);
   }

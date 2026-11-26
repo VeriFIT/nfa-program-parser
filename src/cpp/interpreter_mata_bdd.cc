@@ -9,8 +9,10 @@
 // jump. Every operation runs on this NFT with mata's NFT algorithms:
 // intersection and inclusion read DONT_CAREs and jumps themselves; complement
 // and determinization unwind them into 0 and 1 first (as 'unwind').
+#include <algorithm>
 #include <exception>
 #include <fstream>
+#include <stdexcept>
 #include <iostream>
 #include <string>
 #include <unordered_map>
@@ -104,6 +106,36 @@ Nft unwind(const Nft &nft) {
                         [&] { return nft.unwind_jumps(BITS, JUMP_MODE); });
 }
 
+/// The NFT of @p nft whose @p vars read anything: the nodes on the level of a
+/// variable move to both children on DONT_CARE; jumps already read DONT_CARE.
+Nft exists(const Nft &nft, const std::vector<unsigned> &vars) {
+  for (const unsigned var : vars) {
+    if (var >= nft.levels.num_of_levels) {
+      throw std::runtime_error("exists: no variable " + std::to_string(var));
+    }
+  }
+  Nft result{nft};
+  std::vector<char> quantified(nft.levels.num_of_levels, 0);
+  for (const unsigned var : vars) {
+    quantified[var] = 1;
+  }
+  std::vector<State> targets{};
+  for (State state{0}; state < result.num_of_states(); ++state) {
+    if (!quantified[result.levels[state]] || result.delta[state].empty()) {
+      continue;
+    }
+    targets.clear();
+    for (const mata::nfa::SymbolPost &post : result.delta[state]) {
+      targets.insert(targets.end(), post.targets.begin(), post.targets.end());
+    }
+    std::ranges::sort(targets);
+    targets.erase(std::ranges::unique(targets).begin(), targets.end());
+    result.delta.mutable_state_post(state).clear();
+    result.delta.add(state, mata::nft::DONT_CARE, targets);
+  }
+  return result;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -192,6 +224,9 @@ int main(int argc, char **argv) {
     return included;
   };
 
+  inst.exists = [](const Nft &nft, const std::vector<unsigned> &vars) {
+    return bench::measure("exists", [&] { return exists(nft, vars); });
+  };
   if (matasc::is_script(program)) {
     return run_script(program, inst, automata);
   }

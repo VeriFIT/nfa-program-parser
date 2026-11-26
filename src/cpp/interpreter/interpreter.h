@@ -38,6 +38,9 @@ template <typename NFA> struct Instance {
   /// Accepting words with one given length per tape; false when there are none.
   std::function<bool(const NFA &, const std::vector<unsigned> &)>
       words_of_lengths;
+  /// Existentially quantifies the variables of the given indices, in the
+  /// order of bits::Inputs::variables, keeping the automaton's alphabet.
+  std::function<NFA(const NFA &, const std::vector<unsigned> &)> exists;
 };
 
 /// The library of a Mata Script run on @p instance: the 'nfa:' operations it
@@ -159,6 +162,8 @@ public:
       return static_cast<bool>(this->instance.is_included);
     case WORDS_OF_LENGTHS:
       return static_cast<bool>(this->instance.words_of_lengths);
+    case EXISTS:
+      return static_cast<bool>(this->instance.exists);
     default: // e.g. load_regex: parsed, but no interpreter runs it
       return false;
     }
@@ -208,6 +213,9 @@ private:
       break;
     case WORDS_OF_LENGTHS:
       words_of_lengths(call.params);
+      break;
+    case EXISTS:
+      exists(call.result.value(), call.params);
       break;
     default:
       throw std::runtime_error("operation '" + op_name(call.operation) +
@@ -310,6 +318,26 @@ private:
       }
     }
     this->instance.words_of_lengths(this->aut_table.at(params[0]), lengths);
+  }
+
+  // 'res = exists aut i...': the literal arguments are variable indices.
+  void exists(const std::string &res, const std::vector<std::string> &params) {
+    if (params.size() < 2) {
+      throw std::runtime_error(
+          "exists expects an automaton and at least one variable index");
+    }
+    std::vector<unsigned> vars{};
+    vars.reserve(params.size() - 1);
+    for (size_t i = 1; i < params.size(); ++i) {
+      try {
+        vars.push_back(static_cast<unsigned>(std::stoul(params[i])));
+      } catch (const std::exception &) {
+        throw std::runtime_error("exists: '" + params[i] +
+                                 "' is not a variable index");
+      }
+    }
+    this->aut_table[res] =
+        this->instance.exists(this->aut_table.at(params[0]), vars);
   }
 };
 
