@@ -463,10 +463,6 @@ int main(int argc, char **argv) {
   const std::string program{argv[1]};
   const std::vector<std::string> automata(argv + 2, argv + argc);
 
-  // Dynamic variable reordering is off by default: the variables keep the
-  // order of the inputs, as in the other interpreters.
-  manager = Cudd_Init(0, 0, CUDD_UNIQUE_SLOTS, CUDD_CACHE_SLOTS, 0);
-
   Instance<SymNfa> inst;
   // The variables of the inputs, which 'exists' may quantify.
   static std::size_t num_of_vars{0};
@@ -474,6 +470,9 @@ int main(int argc, char **argv) {
     const bench::bits::Inputs inputs{bench::bits::load(files)};
     num_of_vars = inputs.variables.size();
     return bench::measure("construction", [&] {
+      // Dynamic variable reordering is off by default: the variables keep the
+      // order of the inputs, as in the other interpreters.
+      manager = Cudd_Init(0, 0, CUDD_UNIQUE_SLOTS, CUDD_CACHE_SLOTS, 0);
       std::vector<SymNfa> nfas{};
       for (const bench::bits::Automaton &aut : inputs.automata) {
         nfas.push_back(to_sym_nfa(aut));

@@ -124,9 +124,12 @@ public:
     for (size_t i = 0; i < this->program.size(); i++) {
       const OPERATION op{this->program[i].operation};
       if (op == LOAD_CMD) {
-        load_nfa(this->program[i].result.value(), this->param_cnt++);
+        // Binding an input copies its library representation (a shared pointer
+        // for some tools); that is construction, not an automaton operation.
+        bench::measure("construction",
+                       [&] { load_nfa(this->program[i].result.value(), this->param_cnt++); });
       } else if (op == LOAD_ALL) {
-        load_all();
+        bench::measure("construction", [&] { load_all(); });
       } else {
         // The time of every operation of the program, summed over the run: the
         // work of the library, whatever the tool names its steps.

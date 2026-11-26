@@ -229,8 +229,6 @@ int main(int argc, char **argv) {
   const std::string program{argv[1]};
   const std::vector<std::string> automata(argv + 2, argv + argc);
 
-  bdd_init();
-
   Instance<Dfa> inst;
   // The BDD index of the bitvector's first variable, after the choices, and
   // the number of the bitvector's variables, which 'exists' quantifies.
@@ -240,6 +238,7 @@ int main(int argc, char **argv) {
     const bench::bits::Inputs inputs{bench::bits::load(files)};
     num_of_vars = inputs.variables.size();
     return bench::measure("construction", [&] {
+      bdd_init();
       bench::Robdd bdd{};
       // One number of choices for all, enough for the most targets of a state,
       // so that a variable of the bitvector has one index in every automaton.
