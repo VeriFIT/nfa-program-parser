@@ -70,3 +70,20 @@ because a library's language is its transducer type; `nfa:equivalent?` is two in
 reject automata; times are printed with 9 significant digits rather than 6 fractional ones.
 
 The tests run scripts on the interpreters on mata: `cmake -DBUILD_TESTING=ON` and `ctest` in the build directory.
+||||||| parent of 8f55972 (python: +feat Run Mata Script programs on the NFA engines and FadoNftEngine)
+
+# Mata Script in the Python interpreter
+
+`pyinterpret <Engine> program.matasc [--param=NAME=VALUE…] <file.mata>…` runs a
+Mata Script program (`.matasc`, mata's own script language) instead of an
+`.emp` one; the extension decides. It implements the portable subset of the
+language (inputs, `define`, `let`, `->`, `check`, `assert`, `echo`, `time`
+with `:time-repeat "once"`/`"auto"`, `:time-operations`, the `list:` and core
+functions) on the NFA engines (`MataEngine`, `FadoEngine`, `AutomataLibEngine`)
+and the transducer engine (`FadoNftEngine`), and rejects anything else, or an
+operation the engine lacks, with exit status 2 before loading an automaton.
+The engines' own records are suppressed; the loader's stay. Exit status: 0, 1
+if an `assert` failed, 2 on an error.
+
+Tests: `python -m unittest discover --start-directory tests --top-level-directory .`
+in `src/python`, with mata's bindings (and FAdo for its engines) importable.
