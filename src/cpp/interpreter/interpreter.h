@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "../utils/bench.hh"
+#include "matasc.h"
 #include "parser.h"
 
 template <typename NFA> struct Instance {
@@ -38,6 +39,51 @@ template <typename NFA> struct Instance {
   std::function<bool(const NFA &, const std::vector<unsigned> &)>
       words_of_lengths;
 };
+
+/// The library of a Mata Script run on @p instance: the 'nfa:' operations it
+/// has, no transducers.
+template <typename NFA>
+matasc::Library<NFA> script_library(const Instance<NFA> &instance) {
+  matasc::Library<NFA> library{};
+  library.load = instance.load;
+  library.one_per_file = true;
+  library.intersection = instance.intersection;
+  library.uni = instance.uni;
+  library.concat = instance.concat;
+  library.complement = instance.complement;
+  library.determinize = instance.determinize;
+  library.minimize = instance.minimize;
+  library.is_empty = instance.is_empty;
+  library.is_included = instance.is_included;
+  return library;
+}
+
+/// Runs the Mata Script @p program on @p instance, given the @p arguments
+/// after the program: the input files and '--param=NAME=VALUE' options. The
+/// exit status: 0, 1 when an assertion failed, 2 on an error; running out of
+/// memory is left to abort, as a memout.
+template <typename NFA>
+int run_script(const std::string &program, const Instance<NFA> &instance,
+               const std::vector<std::string> &arguments) {
+  try {
+    std::vector<std::string> files{};
+    std::vector<std::string> params{};
+    for (const std::string &argument : arguments) {
+      if (argument.starts_with("--param=")) {
+        params.push_back(argument.substr(std::string_view{"--param="}.size()));
+      } else {
+        files.push_back(argument);
+      }
+    }
+    return matasc::run_file(program, script_library(instance), files,
+                            matasc::parse_params(params));
+  } catch (const std::bad_alloc &) {
+    throw;
+  } catch (const std::exception &error) {
+    std::cerr << "error: " << error.what() << std::endl;
+    return 2;
+  }
+}
 
 template <typename NFA> struct Interpreter {
   int param_cnt = 0;

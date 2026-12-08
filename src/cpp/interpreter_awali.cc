@@ -32,7 +32,9 @@ int main(int argc, char **argv) {
   }
 
   if (std::string(argv[1]) == "-h" || std::string(argv[1]) == "--help") {
-    std::cout << "arguments: input.emp [aut.mata]*" << std::endl;
+    std::cout << "arguments: input.emp|input.matasc [--param=NAME=VALUE]* "
+                 "[aut.mata]*"
+              << std::endl;
     return 0;
   }
 
@@ -150,6 +152,10 @@ int main(int argc, char **argv) {
     bench::report("result", incl);
     return incl;
   };
+
+  if (matasc::is_script(program)) {
+    return run_script(program, awaliInst, automata);
+  }
 
   std::ifstream input(program);
   if (!input.is_open()) {
