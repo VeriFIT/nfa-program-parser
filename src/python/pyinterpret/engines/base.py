@@ -148,3 +148,57 @@ class Engine(abc.ABC, metaclass=EngineMeta):
             print(f"{engine_name} does not exist")
             sys.exit(1)
 
+
+class NftEngine(abc.ABC, metaclass=EngineMeta):
+    """An engine of the NFT interpreter (interpret.run_nft), the Python counterpart of the C++ NftInstance in
+    src/cpp/interpreter/nft_interpreter.h, with the same semantics. A language operand is given as its identity
+    transducer; the engine keeps the languages its operations give in whatever form its library has for them.
+    The interpreter times the operations, so they must not print, time or modify their inputs."""
+
+    @abc.abstractmethod
+    def load(self, files: list[str]) -> list:
+        """Every automaton of every file, in order; a file may hold several. Times its parsing and construction."""
+
+    @abc.abstractmethod
+    def compose(self, lhs: Any, rhs: Any) -> Any:
+        """{(u, w) | (u, v) in lhs, (v, w) in rhs}."""
+
+    @abc.abstractmethod
+    def image(self, language: Any, transducer: Any) -> Any:
+        """{w | u in language, (u, w) in transducer}."""
+
+    @abc.abstractmethod
+    def preimage(self, transducer: Any, language: Any) -> Any:
+        """{u | (u, w) in transducer, w in language}."""
+
+    @abc.abstractmethod
+    def domain(self, aut: Any) -> Any:
+        """The language of the input tape."""
+
+    @abc.abstractmethod
+    def range(self, aut: Any) -> Any:
+        """The language of the output tape."""
+
+    @abc.abstractmethod
+    def invert(self, aut: Any) -> Any:
+        """The tapes swapped."""
+
+    @abc.abstractmethod
+    def trim(self, aut: Any) -> Any:
+        """Without the states on no accepting run."""
+
+    @abc.abstractmethod
+    def union(self, lhs: Any, rhs: Any) -> Any:
+        pass
+
+    @abc.abstractmethod
+    def concat(self, lhs: Any, rhs: Any) -> Any:
+        pass
+
+    @abc.abstractmethod
+    def is_empty(self, aut: Any) -> bool:
+        """No accepted pair or word."""
+
+    @abc.abstractmethod
+    def size(self, aut: Any) -> tuple[int, int]:
+        """The states and transitions of aut in the library's representation."""
