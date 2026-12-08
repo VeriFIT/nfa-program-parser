@@ -70,7 +70,6 @@ because a library's language is its transducer type; `nfa:equivalent?` is two in
 reject automata; times are printed with 9 significant digits rather than 6 fractional ones.
 
 The tests run scripts on the interpreters on mata: `cmake -DBUILD_TESTING=ON` and `ctest` in the build directory.
-||||||| parent of 8f55972 (python: +feat Run Mata Script programs on the NFA engines and FadoNftEngine)
 
 # Mata Script in the Python interpreter
 
