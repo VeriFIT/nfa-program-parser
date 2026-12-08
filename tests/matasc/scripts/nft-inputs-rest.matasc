@@ -1,0 +1,7 @@
+; declare-inputs takes every section of every file left.
+(mata-script "0.1.0")
+(declare-input first Nft)
+(declare-inputs rest (List Nft))
+(echo (concat "rest: " (to-string (list:length rest))))
+(check "first-then-rest"
+  (not (nft:language-empty? (nft:compose first (list:nth rest 0)))))

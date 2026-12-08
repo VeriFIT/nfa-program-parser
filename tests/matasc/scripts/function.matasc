@@ -1,0 +1,2 @@
+(mata-script "0.1.0" :profile core)
+(define (identity x) x)

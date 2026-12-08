@@ -1,0 +1,32 @@
+#!/usr/bin/env -S mata script run
+; Every operation of an NFA interpreter, the list functions and the core.
+(mata-script "0.1.0" :profile core)
+(set-option :alphabet "bytes")
+(set-info :name "nfa-operations")
+(declare-input ab Nfa)        ; a b*
+(declare-input universal Nfa) ; (a|b)*
+
+(define both (list ab universal))
+(check "intersection-is-ab"
+  (nfa:equivalent? (nfa:intersection ab universal universal) ab))
+(check "union-is-universal"
+  (nfa:equivalent? (nfa:union-nondeterministic ab universal) universal))
+(check "concatenation-included" (nfa:included? (nfa:concatenate ab ab) universal))
+(check "concatenation-not-ab" (not (nfa:equivalent? (nfa:concatenate ab ab) ab)))
+(check "ab-included" (nfa:included? ab universal))
+(check "universal-not-included" (not (nfa:included? universal ab)))
+(check "complement-universal-empty" (nfa:language-empty? (nfa:complement universal)))
+(check "complement-ab-not-empty" (not (nfa:language-empty? (nfa:complement ab))))
+(check "minimal-ab" (-> ab nfa:determinize nfa:minimize (nfa:equivalent? ab)))
+(check "reduce" (nfa:equivalent? (list:reduce nfa:intersection both) ab))
+(check "nth" (nfa:equivalent? (list:nth both 1) universal))
+(check "length" (= (list:length both) 2))
+(check "take-drop" (= (list:length (list:take both 1)) (list:length (list:drop both 1))))
+(check "take-past-end" (= (list:length (list:take both 5)) 2))
+(check "reduce-plus" (= (list:reduce + (list 1 2 3)) 6))
+(check (let ((sum (+ 2 3)) (less (- sum 1))) (define more (+ sum 1)) (< less more)))
+(check "strings" (= (concat "a" "b" (to-string 3)) "ab3"))
+(check "lists" (= (list 1 (list "x" true)) (list 1 (list "x" true))))
+(echo (to-string (list 1 (list "say ""x""" true) "line
+break")))
+(check "hint" (nfa:included? ab universal :algorithm "naive"))

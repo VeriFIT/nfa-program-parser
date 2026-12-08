@@ -1,0 +1,9 @@
+; The records of time and :time-operations: the same with "once" and "auto",
+; where the repeated evaluations print nothing.
+(mata-script "0.1.0")
+(set-option :time-repeat "once")
+(set-option :time-operations true)
+(declare-input ab Nfa)
+(define d (time "first" (echo "evaluated") (nfa:determinize ab)))
+(time "second" (nfa:minimize d) (time "nested" (nfa:minimize d)))
+(check "after" (nfa:equivalent? d ab))

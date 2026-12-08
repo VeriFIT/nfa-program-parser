@@ -1,0 +1,3 @@
+(mata-script "0.1.0" :profile core)
+(declare-input t Nft)
+(check (nfa:language-empty? (nfa:complement t)))

@@ -1,0 +1,2 @@
+; A script for a later version is rejected with the version it needs.
+(mata-script "0.2.0")

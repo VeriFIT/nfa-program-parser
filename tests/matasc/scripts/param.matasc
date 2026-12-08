@@ -1,0 +1,5 @@
+(mata-script "0.1.0")
+(declare-param count Int 3)
+(declare-param label String)
+(declare-param flag Bool false)
+(echo (concat label ": " (to-string (+ count 1)) " " (to-string flag)))

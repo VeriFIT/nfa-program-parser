@@ -1,0 +1,11 @@
+mataparsing: <time>
+parsing: <time>
+evaluated
+nfa:determinize: <time>
+first: <time>
+nfa:minimize: <time>
+nfa:minimize#2: <time>
+nested: <time>
+second: <time>
+nfa:equivalent?: <time>
+after: true
