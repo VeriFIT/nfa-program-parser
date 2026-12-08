@@ -1,0 +1,4 @@
+# A transducer without the states on no accepting run.
+load_automaton t
+r = trim t
+is_empty r

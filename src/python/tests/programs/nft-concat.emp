@@ -1,0 +1,5 @@
+# The concatenation of two transducers.
+load_automaton a
+load_automaton b
+c = concat a b
+is_empty c

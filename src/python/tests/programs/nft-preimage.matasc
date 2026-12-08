@@ -1,0 +1,10 @@
+; The preimage of a language (given as its identity transducer) under a transducer.
+(mata-script "0.1.0" :profile core :requires (transducers))
+(set-option :time-repeat "auto")
+(declare-input transducer Nft)
+(declare-input language Nft)
+(define words (nft:to-nfa (nft:project-to language (list 0))))
+(define result (time "operation" (nft:apply (nft:invert-levels transducer) words)))
+(check "result" (nft:language-empty? result))
+(echo (concat "states: " (to-string (nft:number-of-states result))))
+(echo (concat "transitions: " (to-string (nft:number-of-transitions result))))

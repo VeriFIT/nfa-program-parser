@@ -1,0 +1,4 @@
+# The composition of every input transducer, in order, folded from the left.
+load_automata
+c = composeall
+is_empty c

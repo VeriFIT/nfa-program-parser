@@ -85,5 +85,15 @@ operation the engine lacks, with exit status 2 before loading an automaton.
 The engines' own records are suppressed; the loader's stay. Exit status: 0, 1
 if an `assert` failed, 2 on an error.
 
+`python -m pyinterpret.to_emp program.matasc > program.emp` (or
+`matasc-to-emp`) translates the straight-line part of the subset to `.emp`,
+for interpreters that read `.emp` only: automata are named `aut1`, `aut2`, …,
+a `declare-inputs` list reduced by intersection, union or composition becomes
+`load_automata` with `interall`/`unionall`/`composeall`, and a `check` of an
+emptiness or an inclusion becomes `is_empty`/`incl`. `time`, labels, `echo`
+and `number-of-*` go away, since an `.emp` interpreter prints `operation` and
+`result` itself: the `operation` of a translated run therefore also covers the
+final emptiness or inclusion check. Anything else exits with status 2.
+
 Tests: `python -m unittest discover --start-directory tests --top-level-directory .`
 in `src/python`, with mata's bindings (and FAdo for its engines) importable.

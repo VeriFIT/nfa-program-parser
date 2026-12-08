@@ -1,0 +1,4 @@
+# The language of the input tape of a transducer.
+load_automaton t
+r = domain t
+is_empty r

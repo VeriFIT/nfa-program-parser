@@ -1,0 +1,9 @@
+; The composition of two transducers: the output of the first read as the input of the second.
+(mata-script "0.1.0" :profile core :requires (transducers))
+(set-option :time-repeat "auto")
+(declare-input lhs Nft)
+(declare-input rhs Nft)
+(define result (time "operation" (nft:compose lhs rhs)))
+(check "result" (nft:language-empty? result))
+(echo (concat "states: " (to-string (nft:number-of-states result))))
+(echo (concat "transitions: " (to-string (nft:number-of-transitions result))))

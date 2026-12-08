@@ -1,0 +1,10 @@
+; Are the e-mail addresses that pass four filters included in the fifth automaton?
+(mata-script "0.1.0" :profile core)
+(set-option :time-repeat "auto")
+(declare-input filter1 Nfa)
+(declare-input filter2 Nfa)
+(declare-input filter3 Nfa)
+(declare-input filter4 Nfa)
+(declare-input specification Nfa)
+(define passing (time "operation" (nfa:intersection filter1 filter2 filter3 filter4)))
+(check "result" (nfa:included? passing specification))

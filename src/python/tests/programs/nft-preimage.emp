@@ -1,0 +1,5 @@
+# The preimage of a language (given as its identity transducer) under a transducer.
+load_automaton t
+load_automaton l
+r = preimage t l
+is_empty r
