@@ -1,0 +1,4 @@
+# A transducer with its tapes swapped.
+load_automaton t
+r = invert t
+is_empty r

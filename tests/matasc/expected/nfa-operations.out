@@ -1,0 +1,21 @@
+mataparsing: <time>
+intersection-is-ab: true
+union-is-universal: true
+concatenation-included: true
+concatenation-not-ab: true
+ab-included: true
+universal-not-included: true
+complement-universal-empty: true
+complement-ab-not-empty: true
+minimal-ab: true
+reduce: true
+nth: true
+length: true
+take-drop: true
+take-past-end: true
+reduce-plus: true
+true
+strings: true
+lists: true
+(1 (say "x" true) line\nbreak)
+hint: true

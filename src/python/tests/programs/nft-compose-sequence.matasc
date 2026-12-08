@@ -1,0 +1,8 @@
+; The composition of every input transducer, in order, folded from the left.
+(mata-script "0.1.0" :profile core :requires (transducers))
+(set-option :time-repeat "auto")
+(declare-inputs transducers (List Nft))
+(define result (time "operation" (list:reduce nft:compose transducers)))
+(check "result" (nft:language-empty? result))
+(echo (concat "states: " (to-string (nft:number-of-states result))))
+(echo (concat "transitions: " (to-string (nft:number-of-transitions result))))

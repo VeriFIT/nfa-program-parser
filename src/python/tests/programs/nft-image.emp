@@ -1,0 +1,5 @@
+# The image of a language (given as its identity transducer) under a transducer.
+load_automaton l
+load_automaton t
+r = image l t
+is_empty r

@@ -1,0 +1,6 @@
+; Is the union of all the automata empty?
+(mata-script "0.1.0" :profile core)
+(set-option :time-repeat "auto")
+(declare-inputs automata (List Nfa))
+(define union (time "operation" (list:reduce nfa:union-nondeterministic automata)))
+(check "result" (nfa:language-empty? union))

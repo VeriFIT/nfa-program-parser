@@ -1,0 +1,4 @@
+(mata-script "0.1.0")
+(assert (= 1 2))
+(assert true)
+(echo "still running")

@@ -1,0 +1,8 @@
+; The language of the output tape of a transducer.
+(mata-script "0.1.0" :profile core :requires (transducers))
+(set-option :time-repeat "auto")
+(declare-input transducer Nft)
+(define result (time "operation" (nft:project-to transducer (list 1))))
+(check "result" (nft:language-empty? result))
+(echo (concat "states: " (to-string (nft:number-of-states result))))
+(echo (concat "transitions: " (to-string (nft:number-of-transitions result))))

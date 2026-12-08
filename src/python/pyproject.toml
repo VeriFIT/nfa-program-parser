@@ -20,6 +20,7 @@ fado = ["fado>=2.1.2"]
 
 [project.scripts]
 pyinterpret = "pyinterpret.interpret:launch"
+matasc-to-emp = "pyinterpret.to_emp:main"
 
 [tool.setuptools]
 py-modules = ["pyinterpret"]

@@ -1,0 +1,3 @@
+(mata-script "0.1.0")
+(check "label" true)
+(check "label" false)

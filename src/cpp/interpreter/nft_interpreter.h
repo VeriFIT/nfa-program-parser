@@ -40,6 +40,7 @@
 
 #include "../utils/args.hh"
 #include "../utils/bench.hh"
+#include "matasc.h"
 #include "parser.h"
 
 template <typename T> struct NftInstance {
@@ -60,6 +61,26 @@ template <typename T> struct NftInstance {
   /// The states and transitions of @p aut in the library's representation.
   std::function<std::pair<size_t, size_t>(const T &aut)> size;
 };
+
+/// The library of a Mata Script run on @p instance: a language is the
+/// library's transducer type, as in the '.emp' programs.
+template <typename T>
+matasc::Library<T> script_library(const NftInstance<T> &instance) {
+  matasc::Library<T> library{};
+  library.load = instance.load;
+  library.transducers = true;
+  library.uni = instance.uni;
+  library.concat = instance.concat;
+  library.compose = instance.compose;
+  library.trim = instance.trim;
+  library.domain = instance.domain;
+  library.range = instance.range;
+  library.invert = instance.invert;
+  library.is_empty = instance.is_empty;
+  library.image = instance.image;
+  library.size = instance.size;
+  return library;
+}
 
 template <typename T> class NftInterpreter {
 public:
@@ -257,9 +278,9 @@ private:
 };
 
 /// The main() of an NFT interpreter: 'program.emp [--<option>=<value>]...
-/// file...'. @p make builds the tool's instance, reading its options from the
-/// given Args. An error exits with 2; running out of memory is left to abort,
-/// as a memout.
+/// file...', or 'program.matasc' with '--param=NAME=VALUE' options too. @p make
+/// builds the tool's instance, reading its options from the given Args. An
+/// error exits with 2; running out of memory is left to abort, as a memout.
 template <typename T>
 int nft_interpreter_main(
     int argc, char **argv,
@@ -267,7 +288,8 @@ int nft_interpreter_main(
   if (argc < 2 || std::string{argv[1]} == "-h" ||
       std::string{argv[1]} == "--help") {
     std::cerr << "usage: " << argv[0]
-              << " program.emp [--<option>=<value>]... aut.mata..."
+              << " program.emp|program.matasc [--<option>=<value>]... "
+                 "[--param=NAME=VALUE]... aut.mata..."
               << std::endl;
     return argc < 2 ? 2 : 0;
   }
@@ -275,6 +297,13 @@ int nft_interpreter_main(
     // Args reads the options after its first argument, here the program.
     bench::Args args{argc - 1, argv + 1};
     NftInstance<T> instance{make(args)};
+    if (matasc::is_script(argv[1])) {
+      const std::map<std::string, std::string> params{
+          matasc::parse_params(args.values("param"))};
+      args.done();
+      return matasc::run_file(argv[1], script_library(instance), args.files,
+                              params);
+    }
     args.done();
     std::ifstream input{argv[1]};
     if (!input) {

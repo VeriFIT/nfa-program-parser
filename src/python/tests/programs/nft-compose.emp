@@ -1,0 +1,5 @@
+# The composition of two transducers: the output of a read as the input of b.
+load_automaton a
+load_automaton b
+c = compose a b
+is_empty c

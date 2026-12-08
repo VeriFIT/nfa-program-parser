@@ -1,0 +1,7 @@
+; Is the difference of two automata empty?
+(mata-script "0.1.0" :profile core)
+(set-option :time-repeat "auto")
+(declare-input lhs Nfa)
+(declare-input rhs Nfa)
+(define difference (time "operation" (nfa:intersection lhs (nfa:complement rhs))))
+(check "result" (nfa:language-empty? difference))

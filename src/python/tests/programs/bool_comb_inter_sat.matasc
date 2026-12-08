@@ -1,0 +1,7 @@
+; Is the intersection of two automata empty?
+(mata-script "0.1.0" :profile core)
+(set-option :time-repeat "auto")
+(declare-input lhs Nfa)
+(declare-input rhs Nfa)
+(define product (time "operation" (nfa:intersection lhs rhs)))
+(check "result" (nfa:language-empty? product))

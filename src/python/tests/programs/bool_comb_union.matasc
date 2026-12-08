@@ -1,0 +1,7 @@
+; Is the union of two automata empty?
+(mata-script "0.1.0" :profile core)
+(set-option :time-repeat "auto")
+(declare-input lhs Nfa)
+(declare-input rhs Nfa)
+(define union (time "operation" (nfa:union-nondeterministic lhs rhs)))
+(check "result" (nfa:language-empty? union))

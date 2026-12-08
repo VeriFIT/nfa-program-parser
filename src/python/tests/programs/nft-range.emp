@@ -1,0 +1,4 @@
+# The language of the output tape of a transducer.
+load_automaton t
+r = range t
+is_empty r

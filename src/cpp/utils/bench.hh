@@ -69,6 +69,47 @@ template <typename T> void keep(const T &value) {
   asm volatile("" : : "r,m"(value) : "memory");
 }
 
+namespace detail {
+
+inline constexpr Clock::duration min_batch{std::chrono::milliseconds{10}};
+
+/// The median over 5 batches of at least min_batch of the mean time per call
+/// of @p f; the number of calls per batch doubles until a batch is that long.
+template <typename F> Seconds median_per_call(F &f) {
+  constexpr std::size_t batches{5};
+  constexpr std::size_t max_calls{std::size_t{1} << 24};
+  const auto batch = [&f](std::size_t calls) {
+    const auto start{Clock::now()};
+    for (std::size_t i{0}; i < calls; ++i) {
+      if constexpr (std::is_void_v<std::invoke_result_t<F &>>) {
+        std::invoke(f);
+      } else {
+        keep(std::invoke(f));
+      }
+    }
+    return Clock::now() - start;
+  };
+  std::size_t calls{1};
+  while (calls < max_calls && batch(calls) < min_batch) {
+    calls *= 2;
+  }
+  std::vector<Seconds> per_call(batches);
+  for (Seconds &time : per_call) {
+    time = Seconds{batch(calls)} / static_cast<double>(calls);
+  }
+  std::ranges::nth_element(per_call, per_call.begin() + batches / 2);
+  return per_call[batches / 2];
+}
+
+} // namespace detail
+
+/// The time of a call that took @p first: @p first itself from 10 ms on, else
+/// the median_per_call() of @p again, which repeats the call. The rule of
+/// measure_auto(), for a caller that times the first call itself.
+template <typename F> Seconds settle(Seconds first, F &&again) {
+  return first < detail::min_batch ? detail::median_per_call(again) : first;
+}
+
 /// Runs @p f once, prints its time as @p name and returns its result.
 ///
 /// Destroying the result is not timed. For operations of a millisecond or
@@ -96,42 +137,13 @@ template <typename F> std::invoke_result_t<F &> measure(std::string_view name, F
 /// Each timed call includes destroying its result. A call of 10 ms or more is
 /// still run seven times; use measure() for those.
 template <typename F> std::invoke_result_t<F &> measure_repeated(std::string_view name, F &&f) {
-  using Result = std::invoke_result_t<F &>;
-  constexpr Clock::duration min_batch{std::chrono::milliseconds{10}};
-  constexpr std::size_t batches{5};
-  constexpr std::size_t max_calls{std::size_t{1} << 24};
   detail::check_name(name);
-
-  const auto batch = [&f](std::size_t calls) {
-    const auto start{Clock::now()};
-    for (std::size_t i{0}; i < calls; ++i) {
-      if constexpr (std::is_void_v<Result>) {
-        std::invoke(f);
-      } else {
-        keep(std::invoke(f));
-      }
-    }
-    return Clock::now() - start;
-  };
-  const auto run = [&] {
-    std::size_t calls{1};
-    while (calls < max_calls && batch(calls) < min_batch) {
-      calls *= 2;
-    }
-    std::vector<Seconds> per_call(batches);
-    for (Seconds &time : per_call) {
-      time = Seconds{batch(calls)} / static_cast<double>(calls);
-    }
-    std::ranges::nth_element(per_call, per_call.begin() + batches / 2);
-    detail::print_seconds(name, per_call[batches / 2]);
-  };
-
-  if constexpr (std::is_void_v<Result>) {
+  if constexpr (std::is_void_v<std::invoke_result_t<F &>>) {
     std::invoke(f);
-    run();
+    detail::print_seconds(name, detail::median_per_call(f));
   } else {
-    Result result = std::invoke(f);
-    run();
+    std::invoke_result_t<F &> result = std::invoke(f);
+    detail::print_seconds(name, detail::median_per_call(f));
     return result;
   }
 }
@@ -144,32 +156,10 @@ template <typename F> std::invoke_result_t<F &> measure_repeated(std::string_vie
 template <typename F>
 std::invoke_result_t<F &> measure_auto(std::string_view name, F &&f,
                                        const bool step_of_operation = true) {
-  constexpr Clock::duration min_batch{std::chrono::milliseconds{10}};
-  constexpr std::size_t batches{5};
-  constexpr std::size_t max_calls{std::size_t{1} << 24};
   detail::check_name(name);
   const auto start{Clock::now()};
   std::invoke_result_t<F &> result = std::invoke(f);
-  Seconds time{Clock::now() - start};
-  if (time < min_batch) {
-    const auto batch = [&f](std::size_t calls) {
-      const auto batch_start{Clock::now()};
-      for (std::size_t i{0}; i < calls; ++i) {
-        keep(std::invoke(f));
-      }
-      return Clock::now() - batch_start;
-    };
-    std::size_t calls{1};
-    while (calls < max_calls && batch(calls) < min_batch) {
-      calls *= 2;
-    }
-    std::vector<Seconds> per_call(batches);
-    for (Seconds &call : per_call) {
-      call = Seconds{batch(calls)} / static_cast<double>(calls);
-    }
-    std::ranges::nth_element(per_call, per_call.begin() + batches / 2);
-    time = per_call[batches / 2];
-  }
+  const Seconds time{settle(Clock::now() - start, f)};
   detail::print_seconds(name, time);
   if (step_of_operation) {
     detail::print_seconds("operation", time);

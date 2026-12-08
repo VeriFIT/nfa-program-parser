@@ -1,0 +1,3 @@
+(mata-script "0.1.0" :profile core)
+(declare-input t Nfa)
+(check (nft:language-empty? (nft:compose t t)))

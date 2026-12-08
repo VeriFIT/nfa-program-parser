@@ -1,0 +1,6 @@
+; Is the complement of an automaton empty?
+(mata-script "0.1.0" :profile core)
+(set-option :time-repeat "auto")
+(declare-input automaton Nfa)
+(define complement (time "operation" (nfa:complement automaton)))
+(check "result" (nfa:language-empty? complement))

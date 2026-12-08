@@ -225,13 +225,19 @@ def run_nft(engine, program_src, files):
 
 def launch():
     if len(sys.argv) < 3:
-        die(f"usage: python3 interpreter.py <ENGINE> <PROGRAM.emp> [AUT1.mata, ..., AUTn.mata]")
+        die(f"usage: python3 interpreter.py <ENGINE> <PROGRAM.emp|PROGRAM.matasc> [--param=NAME=VALUE...] "
+            "[AUT1.mata, ..., AUTn.mata]")
     engine_name, program_src, automata_src = sys.argv[1], sys.argv[2], sys.argv[3:]
 
     # Imported before the 'overall' timer starts, as the eager imports used to be.
     if engine_name in ENGINE_MODULES:
         importlib.import_module(ENGINE_MODULES[engine_name])
     engine_class = engine_base.EngineMeta.registry.get(engine_name)
+    if program_src.endswith(".matasc"):
+        if engine_class is None:
+            die(f"{engine_name} does not exist")
+        from pyinterpret import matasc
+        sys.exit(matasc.main(engine_class(), program_src, automata_src))
     if engine_class is not None and issubclass(engine_class, engine_base.NftEngine):
         try:
             run_nft(engine_class(), program_src, automata_src)

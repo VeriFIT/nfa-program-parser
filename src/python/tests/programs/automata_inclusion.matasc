@@ -1,0 +1,6 @@
+; Is the language of the first automaton included in the second's?
+(mata-script "0.1.0" :profile core)
+(set-option :time-repeat "auto")
+(declare-input lhs Nfa)
+(declare-input rhs Nfa)
+(check "result" (time "operation" (nfa:included? lhs rhs)))

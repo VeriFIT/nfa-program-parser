@@ -1,0 +1,5 @@
+; The minimal deterministic automaton of an automaton.
+(mata-script "0.1.0" :profile core)
+(set-option :time-repeat "auto")
+(declare-input automaton Nfa)
+(define minimal (time "operation" (-> automaton nfa:determinize nfa:minimize)))

@@ -1,0 +1,6 @@
+; Is the intersection of all the automata empty?
+(mata-script "0.1.0" :profile core)
+(set-option :time-repeat "auto")
+(declare-inputs automata (List Nfa))
+(define product (time "operation" (list:reduce nfa:intersection automata)))
+(check "result" (nfa:language-empty? product))

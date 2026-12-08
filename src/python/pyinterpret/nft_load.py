@@ -21,7 +21,7 @@ class PairTransducer:
     transitions: list = field(default_factory=list)
 
 
-def _sections(path):
+def sections(path):
     """The sections of the '.mata' file path, each starting at its '@' line."""
     with open(path, 'r') as handle:
         lines = handle.read().splitlines(keepends=True)
@@ -35,7 +35,7 @@ def load_nft_sections(files):
     def parse():
         nfts = []
         for path in files:
-            for section in _sections(path):
+            for section in sections(path):
                 if not section[1:].startswith('NFT'):
                     raise RuntimeError(f"{path}: a section is not an NFT")
                 nfts.append(mata_nft.parse_from_mata_string(section))
