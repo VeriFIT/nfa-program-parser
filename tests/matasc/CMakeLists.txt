@@ -59,3 +59,5 @@ matasc_test(version ${nfa} version STATUS 2
     STDERR "error: 2:14: the script needs Mata Script 0.2.0")
 matasc_test(function ${nfa} function STATUS 2
     STDERR "error: 2:1: a portable core script cannot define a function")
+matasc_test(unknown-name ${nfa} unknown-name STATUS 2
+    STDERR "error: 2:29: unknown name 'missing'")

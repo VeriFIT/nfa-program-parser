@@ -919,9 +919,13 @@ private:
     case Node::Kind::Keyword:
       expression.fail("unexpected keyword ':" + expression.text + "'");
     case Node::Kind::Name:
-      if (!is_bound(expression.text)) {
-        check_function(expression);
+      if (is_bound(expression.text)) {
+        return;
       }
+      if (!reserved(expression.text)) {
+        expression.fail("unknown name '" + expression.text + "'");
+      }
+      check_function(expression);
       return;
     case Node::Kind::List:
       break;
