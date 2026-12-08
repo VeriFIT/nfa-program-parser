@@ -4,13 +4,14 @@ import re
 import importlib
 from enum import Enum
 import pyinterpret.engines.base as engine_base
-from pyinterpret.utils import timed, die
+from pyinterpret.utils import timed, die, measure_auto, report
 
 # Engines are imported on demand, so that only the selected engine's library has to be installed.
 ENGINE_MODULES = {
     "MataEngine": "pyinterpret.engines.mata_engine",
     "FadoEngine": "pyinterpret.engines.fado_engine",
     "AutomataLibEngine": "pyinterpret.engines.automatalib_engine",
+    "FadoNftEngine": "pyinterpret.engines.fado_nft_engine",
 }
 
 import libmata.parser as mata_parser
@@ -118,6 +119,110 @@ def load_automata_db(automata_tokens, automata_sources):
     }
 
 
+# The operations of NFT programs, as src/cpp/interpreter/nft_interpreter.h runs them, and the metric each is
+# timed as.
+NFT_OPERATIONS = {
+    "compose": "compose",
+    "composeall": "compose",
+    "image": "image",
+    "preimage": "preimage",
+    "domain": "domain",
+    "range": "range",
+    "invert": "invert",
+    "trim": "trim",
+    "union": "uni",
+    "concat": "concat",
+}
+
+
+def load_nft_program(src):
+    """(operation, result, params) of every statement of src, as parse_program() of src/cpp/interpreter/parser.h
+    reads them."""
+    with open(src, 'r') as src_handle:
+        lines = src_handle.read().split('\n')
+    program = []
+    for line in lines:
+        tokens = line.replace('(', '').replace(')', '').split()
+        if not tokens or tokens[0].startswith('#'):
+            continue
+        op_at = 2 if len(tokens) > 1 and tokens[1] == '=' else 0
+        if op_at >= len(tokens):
+            raise RuntimeError(f"no operation after '=' in: {line}")
+        operation, params = tokens[op_at], tokens[op_at + 1:]
+        if operation not in NFT_OPERATIONS and operation not in ("load_automaton", "load_automata", "is_empty"):
+            raise RuntimeError(f"operation '{operation}' is not supported by this interpreter")
+        result = tokens[0] if op_at == 2 else None
+        if operation == "load_automaton" and params:
+            result, params = params[0], []
+        program.append((operation, result, params))
+    return program
+
+
+def run_nft(engine, program_src, files):
+    """Runs the NFT program program_src on engine, an engine_base.NftEngine, and the '.mata' files files, as
+    nft_interpreter_main() of src/cpp/interpreter/nft_interpreter.h does. The engines know no '--<option>'."""
+    for arg in files:
+        if arg.startswith("--"):
+            raise RuntimeError(f"unknown option {arg}")
+    if not os.path.exists(program_src):
+        raise RuntimeError(f"could not open file {program_src}")
+    program = load_nft_program(program_src)
+    loaded = engine.load(files)
+    if len(loaded) < len(files):
+        raise RuntimeError(f"loaded {len(loaded)} automata from {len(files)} files")
+
+    table, every, loaded_next = {}, [], 0
+
+    def operand(operation, params, index):
+        if index >= len(params):
+            raise RuntimeError(f"'{operation}' lacks an operand")
+        if params[index] not in table:
+            raise RuntimeError(f"'{operation}': unknown automaton '{params[index]}'")
+        return table[params[index]]
+
+    def fold(op, operands):
+        if len(operands) < 2:
+            raise RuntimeError("folding fewer than two operands")
+        result = op(operands[0], operands[1])
+        for aut in operands[2:]:
+            result = op(result, aut)
+        return result
+
+    for operation, result, params in program:
+        if operation == "load_automaton":
+            if loaded_next == len(loaded):
+                raise RuntimeError(f"the program loads more than the {len(loaded)} automata of its inputs")
+            table[result] = loaded[loaded_next]
+            loaded_next += 1
+        elif operation == "load_automata":
+            every = loaded
+        elif operation == "is_empty":
+            aut = operand(operation, params, 0)
+            empty = measure_auto("emptiness_check", lambda: engine.is_empty(aut))
+            states, transitions = engine.size(aut)
+            report("states", states)
+            report("transitions", transitions)
+            report("result", bool(empty))
+        else:
+            if result is None:
+                raise RuntimeError(f"the result of '{operation}' is not bound to a variable")
+            if operation == "composeall":
+                call = lambda: fold(engine.compose, every)
+            elif operation in ("compose", "union", "concat"):
+                op = {"compose": engine.compose, "union": engine.union, "concat": engine.concat}[operation]
+                operands = [operand(operation, params, i) for i in range(len(params))]
+                call = lambda: fold(op, operands)
+            elif operation in ("image", "preimage"):
+                op = getattr(engine, operation)
+                first, second = operand(operation, params, 0), operand(operation, params, 1)
+                call = lambda: op(first, second)
+            else:
+                op = getattr(engine, operation)
+                aut = operand(operation, params, 0)
+                call = lambda: op(aut)
+            table[result] = measure_auto(NFT_OPERATIONS[operation], call)
+
+
 def launch():
     if len(sys.argv) < 3:
         die(f"usage: python3 interpreter.py <ENGINE> <PROGRAM.emp> [AUT1.mata, ..., AUTn.mata]")
@@ -126,6 +231,22 @@ def launch():
     # Imported before the 'overall' timer starts, as the eager imports used to be.
     if engine_name in ENGINE_MODULES:
         importlib.import_module(ENGINE_MODULES[engine_name])
+    engine_class = engine_base.EngineMeta.registry.get(engine_name)
+    if engine_class is not None and issubclass(engine_class, engine_base.NftEngine):
+        try:
+            run_nft(engine_class(), program_src, automata_src)
+        except MemoryError:
+            raise
+        except Exception as error:
+            try:
+                message = str(error)
+            except Exception:
+                # FAdo's DFAstateUnknown cannot format a tuple state name.
+                message = repr(error)
+            # Exit 2 on an error, as the C++ NFT interpreters do.
+            print(f"error: {message}", file=sys.stderr)
+            sys.exit(2)
+        return
     run(engine_name, program_src, automata_src)
 
 
