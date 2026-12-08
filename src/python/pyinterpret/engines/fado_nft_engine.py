@@ -8,8 +8,8 @@ Where FAdo's work differs from mata's:
   - compose, image and preimage handle epsilon by adding (Epsilon, Epsilon) loops to every state of the other
     operand, so the result may read a pair along several paths.
   - image (SFT.inIntersection) allocates every pair of states upfront, reachable or not.
-  - union/concat on transducers keep both operands whole, as mata's do; on languages FAdo's NFA operations add
-    fresh initial/final states linked by Epsilon.
+  - union/concat on transducers keep both operands whole, as mata's do, but for the useless states _concat drops;
+    on languages FAdo's NFA operations add fresh initial/final states linked by Epsilon.
 """
 from typing import Any
 
@@ -62,6 +62,48 @@ def _copy(aut):
     return new
 
 
+def _lone(aut, states):
+    """The states among states that no transition of aut leaves or enters."""
+    lone = {state for state in states if not any(aut.delta.get(state, {}).values())}
+    if lone:
+        lone -= {target for posts in aut.delta.values() for post in posts.values() for _, target in post}
+    return lone
+
+
+def _union(lhs, rhs):
+    """lhs.union(rhs). FAdo 2.2.0's SFT.union looks the initial and final states of rhs up in its result without
+    creating them, raising DFAstateUnknown for one no transition created; it is left out of rhs and added after."""
+    lone = _lone(rhs, rhs.Initial | rhs.Final)
+    if not lone:
+        return lhs.union(rhs)
+    stripped = _copy(rhs)
+    stripped.Initial -= lone
+    stripped.Final -= lone
+    new = lhs.union(stripped)
+    for state in lone:
+        index = new.addState((1, rhs.States[state]))
+        if state in rhs.Initial:
+            new.addInitial(index)
+        if state in rhs.Final:
+            new.addFinal(index)
+    return new
+
+
+def _concat(lhs, rhs):
+    """lhs.concat(rhs). FAdo 2.2.0's SFT.concat looks the final states of lhs and the initial states of rhs up in its
+    result without creating them, unless they are initial in lhs or final in rhs. Without transitions, such a final
+    state is unreachable and such an initial state reaches no final state, so they are dropped."""
+    unreachable = _lone(lhs, lhs.Final - lhs.Initial)
+    if unreachable:
+        lhs = _copy(lhs)
+        lhs.Final -= unreachable
+    dead = _lone(rhs, rhs.Initial - rhs.Final)
+    if dead:
+        rhs = _copy(rhs)
+        rhs.Initial -= dead
+    return lhs.concat(rhs)
+
+
 def _construct(pair):
     def build():
         sft = transducers.SFT()
@@ -105,11 +147,11 @@ class FadoNftEngine(engine_base.NftEngine):
 
     def union(self, lhs: Any, rhs: Any) -> Any:
         _same_kind(lhs, rhs, "union")
-        return lhs.union(rhs) if _is_transducer(lhs) else lhs | rhs
+        return _union(lhs, rhs) if _is_transducer(lhs) else lhs | rhs
 
     def concat(self, lhs: Any, rhs: Any) -> Any:
         _same_kind(lhs, rhs, "concat")
-        return lhs.concat(rhs)
+        return _concat(lhs, rhs) if _is_transducer(lhs) else lhs.concat(rhs)
 
     def is_empty(self, aut: Any) -> bool:
         # NFA.initialComp(), under emptyP(), raises IndexError on an automaton without initial states.
