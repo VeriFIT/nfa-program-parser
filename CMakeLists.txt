@@ -21,6 +21,22 @@ if (MATA_INTERPRETERS OR VATA_INTERPRETER OR AWALI_INTERPRETER OR OPENFST_INTERP
     find_library(LIBMATA mata REQUIRED)
     find_path(MATA_INCLUDE_DIR NAMES mata/nfa/nfa.hh REQUIRED)
 endif()
+# The interpreters on mata link its CMake package, when installed next to libmata, for the dependencies libmata was
+# built with, such as mimalloc, which a static libmata does not contain. The other libraries read their inputs with
+# libmata but keep their own allocator, so they link the bare archive.
+if (MATA_INTERPRETERS)
+    cmake_path(GET LIBMATA PARENT_PATH mata_libdir)
+    cmake_path(GET mata_libdir PARENT_PATH mata_prefix)
+    find_package(mata CONFIG QUIET NO_DEFAULT_PATH PATHS ${mata_prefix})
+    if (mata_DIR AND NOT mata_FOUND)
+        message(FATAL_ERROR "mata's CMake package in ${mata_DIR} failed to load: ${mata_NOT_FOUND_MESSAGE}")
+    endif()
+    if (TARGET mata::libmata)
+        set(MATA_LINK mata::libmata)
+    else()
+        set(MATA_LINK ${LIBMATA})
+    endif()
+endif()
 if (VATA_INTERPRETER)
     find_library(LIBVATA vata REQUIRED)
     find_path(VATA_INCLUDE_DIR NAMES vata/explicit_tree_aut.hh REQUIRED)
