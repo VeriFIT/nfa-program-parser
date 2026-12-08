@@ -1,0 +1,294 @@
+// The interpreter of '.emp' programs on transducers of two tapes (input and
+// output) and on the languages their operations give, the same program run on
+// every library.
+//
+//   load_automaton <var>    the next automaton of the inputs; a '.mata' file
+//                           holds one per section
+//   load_automata           binds every input
+//   <var> = compose a b...  the output of a read as the input of b, folded
+//   <var> = composeall      compose over every input, in order
+//   <var> = image l t       the image of the language l under t
+//   <var> = preimage t l    the preimage of the language l under t
+//   <var> = domain t        the language of the input tape
+//   <var> = range t         the language of the output tape
+//   <var> = invert t        the tapes swapped
+//   <var> = trim t          without the states on no accepting run
+//   <var> = union a b...    the union, folded
+//   <var> = concat a b...   the concatenation, folded
+//   is_empty a              prints 'result: true|false' and the size of a
+//
+// A language operand is given as its identity transducer, as the benchmarks
+// write them; a library may keep the language of an image or a projection in
+// whatever form it has for languages. The interpreter times every operation
+// itself, as the name of the operation and as 'operation', with
+// bench::measure_auto(): most operations on these transducers take less than
+// a millisecond, which one timed call cannot measure.
+#ifndef NFT_INTERPRETER_H
+#define NFT_INTERPRETER_H
+
+#include <cstddef>
+#include <exception>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <map>
+#include <new>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../utils/args.hh"
+#include "../utils/bench.hh"
+#include "parser.h"
+
+template <typename T> struct NftInstance {
+  /// Every automaton of every file, in order; a file may hold several. The
+  /// tool times its parsing and construction.
+  std::function<std::vector<T>(const std::vector<std::string> &files)> load;
+  /// {(u, w) | (u, v) in lhs, (v, w) in rhs}.
+  std::function<T(const T &lhs, const T &rhs)> compose;
+  std::function<T(const T &language, const T &transducer)> image;
+  std::function<T(const T &transducer, const T &language)> preimage;
+  std::function<T(const T &)> domain;
+  std::function<T(const T &)> range;
+  std::function<T(const T &)> invert;
+  std::function<T(const T &)> trim;
+  std::function<T(const T &, const T &)> uni;
+  std::function<T(const T &, const T &)> concat;
+  std::function<bool(const T &)> is_empty;
+  /// The states and transitions of @p aut in the library's representation.
+  std::function<std::pair<size_t, size_t>(const T &aut)> size;
+};
+
+template <typename T> class NftInterpreter {
+public:
+  NftInterpreter(NftInstance<T> instance, std::vector<std::string> files)
+      : instance_(std::move(instance)), files_(std::move(files)) {}
+
+  void run_program(std::ifstream &input) {
+    const std::vector<SSA_Call> program{parse_program(input)};
+    // An operation the library lacks fails the run before anything is timed.
+    for (const SSA_Call &call : program) {
+      if (!supports(call.operation)) {
+        throw std::runtime_error("operation '" + op_name(call.operation) +
+                                 "' is not supported by this interpreter");
+      }
+    }
+
+    const std::vector<T> loaded{instance_.load(files_)};
+    if (loaded.size() < files_.size()) {
+      throw std::runtime_error("loaded " + std::to_string(loaded.size()) +
+                               " automata from " +
+                               std::to_string(files_.size()) + " files");
+    }
+    size_t next{0};
+    for (const SSA_Call &call : program) {
+      switch (call.operation) {
+      case LOAD_CMD:
+        if (next == loaded.size()) {
+          throw std::runtime_error("the program loads more than the " +
+                                   std::to_string(loaded.size()) +
+                                   " automata of its inputs");
+        }
+        table_[call.result.value()] = loaded[next++];
+        break;
+      case LOAD_ALL:
+        all_ = loaded;
+        break;
+      case EMPTINESS_CHECK: {
+        const T &aut{operand(call, 0)};
+        const bool empty{bench::measure_auto(
+            "emptiness_check", [&] { return instance_.is_empty(aut); })};
+        const auto [states, transitions] = instance_.size(aut);
+        bench::report("states", states);
+        bench::report("transitions", transitions);
+        bench::report("result", empty);
+        break;
+      }
+      default:
+        table_[result_of(call)] = run(call);
+      }
+    }
+  }
+
+private:
+  NftInstance<T> instance_;
+  std::vector<std::string> files_;
+  std::map<std::string, T> table_{};
+  std::vector<T> all_{};
+
+  static std::string op_name(OPERATION op) {
+    for (const auto &[name, value] : STR_OP) {
+      if (value == op) {
+        return name;
+      }
+    }
+    return std::to_string(op);
+  }
+
+  bool supports(OPERATION op) const {
+    switch (op) {
+    case LOAD_CMD:
+    case LOAD_ALL:
+      return static_cast<bool>(instance_.load);
+    case COMPOSE:
+    case COMPOSEALL:
+      return static_cast<bool>(instance_.compose);
+    case IMAGE:
+      return static_cast<bool>(instance_.image);
+    case PREIMAGE:
+      return static_cast<bool>(instance_.preimage);
+    case PROJECT_DOMAIN:
+      return static_cast<bool>(instance_.domain);
+    case PROJECT_RANGE:
+      return static_cast<bool>(instance_.range);
+    case INVERT:
+      return static_cast<bool>(instance_.invert);
+    case TRIM:
+      return static_cast<bool>(instance_.trim);
+    case UNION:
+      return static_cast<bool>(instance_.uni);
+    case CONCAT:
+      return static_cast<bool>(instance_.concat);
+    case EMPTINESS_CHECK:
+      return instance_.is_empty && instance_.size;
+    default:
+      return false;
+    }
+  }
+
+  static const std::string &result_of(const SSA_Call &call) {
+    if (!call.result) {
+      throw std::runtime_error("the result of '" + op_name(call.operation) +
+                               "' is not bound to a variable");
+    }
+    return *call.result;
+  }
+
+  const T &operand(const SSA_Call &call, size_t index) const {
+    if (index >= call.params.size()) {
+      throw std::runtime_error("'" + op_name(call.operation) +
+                               "' lacks an operand");
+    }
+    return table_.at(call.params[index]);
+  }
+
+  /// @p op folded from the left over @p operands, of which there is one at
+  /// least.
+  T fold(const std::function<T(const T &, const T &)> &op,
+         const std::vector<const T *> &operands) const {
+    if (operands.size() < 2) {
+      throw std::runtime_error("folding fewer than two operands");
+    }
+    T result{op(*operands[0], *operands[1])};
+    for (size_t i{2}; i < operands.size(); ++i) {
+      result = op(result, *operands[i]);
+    }
+    return result;
+  }
+
+  std::vector<const T *> operands(const SSA_Call &call) const {
+    std::vector<const T *> result{};
+    for (size_t i{0}; i < call.params.size(); ++i) {
+      result.push_back(&operand(call, i));
+    }
+    return result;
+  }
+
+  template <typename F> T timed(std::string_view name, F &&f) {
+    return bench::measure_auto(name, std::forward<F>(f));
+  }
+
+  T run(const SSA_Call &call) {
+    switch (call.operation) {
+    case COMPOSE: {
+      const std::vector<const T *> args{operands(call)};
+      return timed("compose", [&] { return fold(instance_.compose, args); });
+    }
+    case COMPOSEALL: {
+      std::vector<const T *> args{};
+      for (const T &aut : all_) {
+        args.push_back(&aut);
+      }
+      return timed("compose", [&] { return fold(instance_.compose, args); });
+    }
+    case UNION: {
+      const std::vector<const T *> args{operands(call)};
+      return timed("uni", [&] { return fold(instance_.uni, args); });
+    }
+    case CONCAT: {
+      const std::vector<const T *> args{operands(call)};
+      return timed("concat", [&] { return fold(instance_.concat, args); });
+    }
+    case IMAGE: {
+      const T &language{operand(call, 0)};
+      const T &transducer{operand(call, 1)};
+      return timed("image",
+                   [&] { return instance_.image(language, transducer); });
+    }
+    case PREIMAGE: {
+      const T &transducer{operand(call, 0)};
+      const T &language{operand(call, 1)};
+      return timed("preimage",
+                   [&] { return instance_.preimage(transducer, language); });
+    }
+    case PROJECT_DOMAIN: {
+      const T &aut{operand(call, 0)};
+      return timed("domain", [&] { return instance_.domain(aut); });
+    }
+    case PROJECT_RANGE: {
+      const T &aut{operand(call, 0)};
+      return timed("range", [&] { return instance_.range(aut); });
+    }
+    case INVERT: {
+      const T &aut{operand(call, 0)};
+      return timed("invert", [&] { return instance_.invert(aut); });
+    }
+    case TRIM: {
+      const T &aut{operand(call, 0)};
+      return timed("trim", [&] { return instance_.trim(aut); });
+    }
+    default:
+      throw std::runtime_error("operation '" + op_name(call.operation) +
+                               "' cannot be run");
+    }
+  }
+};
+
+/// The main() of an NFT interpreter: 'program.emp [--<option>=<value>]...
+/// file...'. @p make builds the tool's instance, reading its options from the
+/// given Args. An error exits with 2; running out of memory is left to abort,
+/// as a memout.
+template <typename T>
+int nft_interpreter_main(
+    int argc, char **argv,
+    const std::function<NftInstance<T>(bench::Args &)> &make) {
+  if (argc < 2 || std::string{argv[1]} == "-h" ||
+      std::string{argv[1]} == "--help") {
+    std::cerr << "usage: " << argv[0]
+              << " program.emp [--<option>=<value>]... aut.mata..."
+              << std::endl;
+    return argc < 2 ? 2 : 0;
+  }
+  try {
+    // Args reads the options after its first argument, here the program.
+    bench::Args args{argc - 1, argv + 1};
+    NftInstance<T> instance{make(args)};
+    args.done();
+    std::ifstream input{argv[1]};
+    if (!input) {
+      throw std::runtime_error(std::string{"could not open file "} + argv[1]);
+    }
+    NftInterpreter<T> interpreter{std::move(instance), args.files};
+    interpreter.run_program(input);
+  } catch (const std::bad_alloc &) {
+    throw;
+  } catch (const std::exception &error) {
+    std::cerr << "error: " << error.what() << std::endl;
+    return 2;
+  }
+  return 0;
+}
+
+#endif

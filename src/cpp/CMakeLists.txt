@@ -5,14 +5,18 @@ if (MATA_INTERPRETERS)
         interpreter_mata.cc)
     add_executable(mata-bdd-emp-interpreter
         interpreter_mata_bdd.cc)
+    add_executable(mata-nft-emp-interpreter
+        interpreter_mata_nft.cc)
 
     target_include_directories(debug-emp-interpreter PRIVATE ${MATA_INCLUDE_DIR})
     target_include_directories(mata-emp-interpreter PRIVATE ${MATA_INCLUDE_DIR})
     target_include_directories(mata-bdd-emp-interpreter PRIVATE ${MATA_INCLUDE_DIR})
+    target_include_directories(mata-nft-emp-interpreter PRIVATE ${MATA_INCLUDE_DIR})
 
     target_link_libraries(debug-emp-interpreter PUBLIC ${LIBMATA})
     target_link_libraries(mata-emp-interpreter PUBLIC ${LIBMATA})
     target_link_libraries(mata-bdd-emp-interpreter PUBLIC ${LIBMATA})
+    target_link_libraries(mata-nft-emp-interpreter PUBLIC ${LIBMATA})
 endif()
 
 if (VATA_INTERPRETER)
@@ -41,4 +45,18 @@ if (MONA_INTERPRETER)
         interpreter_mona.cc)
     target_include_directories(mona-emp-interpreter PRIVATE ${MONA_INCLUDE_DIR})
     target_link_libraries(mona-emp-interpreter PUBLIC ${LIBMONADFA} ${LIBMONABDD} ${LIBMONAMEM})
+endif()
+
+if (OPENFST_INTERPRETER)
+    add_executable(openfst-nft-emp-interpreter
+        interpreter_openfst.cc)
+    target_include_directories(openfst-nft-emp-interpreter PRIVATE ${MATA_INCLUDE_DIR} ${OPENFST_INCLUDE_DIR})
+    target_link_libraries(openfst-nft-emp-interpreter PUBLIC ${LIBMATA} ${LIBFST} ${CMAKE_DL_LIBS})
+endif()
+
+if (FOMA_INTERPRETER)
+    add_executable(foma-nft-emp-interpreter
+        interpreter_foma.cc)
+    target_include_directories(foma-nft-emp-interpreter PRIVATE ${MATA_INCLUDE_DIR} ${FOMA_INCLUDE_DIR})
+    target_link_libraries(foma-nft-emp-interpreter PUBLIC ${LIBMATA} ${LIBFOMA} ZLIB::ZLIB)
 endif()

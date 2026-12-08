@@ -31,6 +31,17 @@ enum OPERATION {
   INCLUSION_CHECK,
   EQUIVALENCE_CHECK,
   WORDS_OF_LENGTHS,
+
+  // Of transducers (nft_interpreter.h).
+  COMPOSE,
+  COMPOSEALL,
+  IMAGE,
+  PREIMAGE,
+  // Not DOMAIN: <cmath> may define it as a macro.
+  PROJECT_DOMAIN,
+  PROJECT_RANGE,
+  INVERT,
+  TRIM,
 };
 
 const std::map<std::string, OPERATION> STR_OP = {
@@ -50,6 +61,15 @@ const std::map<std::string, OPERATION> STR_OP = {
     {"is_empty", EMPTINESS_CHECK},
     {"incl", INCLUSION_CHECK},
     {"words_of_lengths", WORDS_OF_LENGTHS},
+
+    {"compose", COMPOSE},
+    {"composeall", COMPOSEALL},
+    {"image", IMAGE},
+    {"preimage", PREIMAGE},
+    {"domain", PROJECT_DOMAIN},
+    {"range", PROJECT_RANGE},
+    {"invert", INVERT},
+    {"trim", TRIM},
 };
 
 typedef std::string Term; // variable or regex
