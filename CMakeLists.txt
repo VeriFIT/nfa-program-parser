@@ -1,4 +1,5 @@
-cmake_minimum_required (VERSION 3.5.0)
+# CMAKE_CXX_STANDARD 23 needs CMake 3.20.
+cmake_minimum_required (VERSION 3.20...3.31)
 project (nfa-emp-interpreter)
 
 # Mata's headers have used C++23 since v1.32.45-dev.21.
