@@ -4,10 +4,10 @@
 #define BENCH_ARGS_HH
 
 #include <algorithm>
-#include <map>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace bench {
@@ -19,7 +19,8 @@ public:
     for (; i < argc && std::string_view{argv[i]}.starts_with("--"); ++i) {
       const std::string option{argv[i] + 2};
       const auto eq{option.find('=')};
-      options_[option.substr(0, eq)] = eq == std::string::npos ? "" : option.substr(eq + 1);
+      given_.emplace_back(option.substr(0, eq),
+                          eq == std::string::npos ? "" : option.substr(eq + 1));
     }
     files.assign(argv + i, argv + argc);
   }
@@ -28,16 +29,33 @@ public:
   /// option the program does not know, so a misspelt variant fails loudly.
   std::string option(const std::string &key, const std::string &fallback) {
     known_.push_back(key);
-    const auto it{options_.find(key)};
-    return it == options_.end() ? fallback : it->second;
+    for (auto it{given_.rbegin()}; it != given_.rend(); ++it) {
+      if (it->first == key) {
+        return it->second;
+      }
+    }
+    return fallback;
   }
 
   /// Whether '--<flag>' was given.
   bool flag(const std::string &key) { return option(key, "\x01") != "\x01"; }
 
+  /// The values of every '--<key>=<value>' given, in order: an option that may
+  /// repeat, which option() gives the last value of.
+  std::vector<std::string> values(const std::string &key) {
+    known_.push_back(key);
+    std::vector<std::string> result{};
+    for (const auto &[given, value] : given_) {
+      if (given == key) {
+        result.push_back(value);
+      }
+    }
+    return result;
+  }
+
   /// Fails on any option that no option()/flag() call asked for.
   void done() const {
-    for (const auto &[key, value] : options_) {
+    for (const auto &[key, value] : given_) {
       if (std::find(known_.begin(), known_.end(), key) == known_.end()) {
         throw std::invalid_argument("unknown option --" + key);
       }
@@ -47,7 +65,7 @@ public:
   std::vector<std::string> files{};
 
 private:
-  std::map<std::string, std::string> options_{};
+  std::vector<std::pair<std::string, std::string>> given_{};
   std::vector<std::string> known_{};
 };
 
