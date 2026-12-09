@@ -17,7 +17,7 @@ from FAdo import transducers
 from FAdo.common import Epsilon
 
 import pyinterpret.engines.base as engine_base
-from pyinterpret.nft_load import EPSILON, load_through_pairs
+from pyinterpret.nft_load import EPSILON, PairTransducer, load_through_pairs, write_mata_section
 from pyinterpret.utils import measure
 
 
@@ -159,3 +159,15 @@ class FadoNftEngine(engine_base.NftEngine):
 
     def size(self, aut: Any) -> tuple[int, int]:
         return len(aut.States), sum(len(post) for posts in aut.delta.values() for post in posts.values())
+
+    def write(self, aut: Any, out) -> None:
+        def symbol(value):
+            return EPSILON if value == Epsilon else int(value)
+        pair = PairTransducer(len(aut.States), sorted(aut.Initial), sorted(aut.Final))
+        transducer = _is_transducer(aut)
+        for source, posts in aut.delta.items():
+            for symi, post in posts.items():
+                for item in post:
+                    symo, target = item if transducer else (symi, item)
+                    pair.transitions.append((source, symbol(symi), symbol(symo), target))
+        write_mata_section(out, pair)

@@ -20,10 +20,16 @@ option(FOMA_INTERPRETER "Build foma-nft-emp-interpreter (needs foma's libfoma)" 
 if (MATA_INTERPRETERS OR VATA_INTERPRETER OR AWALI_INTERPRETER OR OPENFST_INTERPRETER OR FOMA_INTERPRETER)
     find_library(LIBMATA mata REQUIRED)
     find_path(MATA_INCLUDE_DIR NAMES mata/nfa/nfa.hh REQUIRED)
+    # mata's static archive keeps the default allocator unless the caller also
+    # links mimalloc (interposing malloc/free/...). Detected here so the
+    # mata-emp/mata-nft targets below use it; the other libraries that link
+    # libmata by raw path (OpenFst, Foma, VATA, awali) stick with whatever the
+    # upstream library recommends, so they keep their own allocator.
+    find_package(mimalloc QUIET CONFIG)
 endif()
 # The interpreters on mata link its CMake package, when installed next to libmata, for the dependencies libmata was
 # built with, such as mimalloc, which a static libmata does not contain. The other libraries read their inputs with
-# libmata but keep their own allocator, so they link the bare archive.
+# libmata but keep their own allocator, so they link the bare archive only.
 if (MATA_INTERPRETERS)
     cmake_path(GET LIBMATA PARENT_PATH mata_libdir)
     cmake_path(GET mata_libdir PARENT_PATH mata_prefix)
@@ -36,6 +42,18 @@ if (MATA_INTERPRETERS)
     else()
         set(MATA_LINK ${LIBMATA})
     endif()
+endif()
+# mata-emp and mata-nft use this to interpose the system allocator with
+# mimalloc, if found; other interpreters (OpenFst, Foma, VATA, awali) keep
+# their own.
+# mata::libmata already carries mimalloc for the mata builds that link it
+# through its CMake package; the bare-archive branch appends it explicitly.
+if (TARGET mimalloc-static)
+    set(MALLOCLINK mimalloc-static)
+elseif (TARGET mimalloc)
+    set(MALLOCLINK mimalloc)
+else()
+    set(MALLOCLINK)
 endif()
 if (VATA_INTERPRETER)
     find_library(LIBVATA vata REQUIRED)

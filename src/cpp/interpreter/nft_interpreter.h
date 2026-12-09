@@ -17,6 +17,10 @@
 //   <var> = concat a b...   the concatenation, folded
 //   is_empty a              prints 'result: true|false' and the size of a
 //
+// '--dump=FILE' writes every automaton is_empty checks to FILE, in order, as
+// an '@NFT-explicit' section of two levels (a language as its identity), so
+// that the results of the libraries can be checked for equivalence.
+//
 // A language operand is given as its identity transducer, as the benchmarks
 // write them; a library may keep the language of an image or a projection in
 // whatever form it has for languages. The interpreter times every operation
@@ -60,6 +64,9 @@ template <typename T> struct NftInstance {
   std::function<bool(const T &)> is_empty;
   /// The states and transitions of @p aut in the library's representation.
   std::function<std::pair<size_t, size_t>(const T &aut)> size;
+  /// Writes @p aut as an '@NFT-explicit' section of two levels, in mata's
+  /// symbols (bench::write_mata_section()); needed by '--dump' only.
+  std::function<void(const T &aut, std::ostream &out)> write;
 };
 
 /// The library of a Mata Script run on @p instance: a language is the
@@ -84,8 +91,19 @@ matasc::Library<T> script_library(const NftInstance<T> &instance) {
 
 template <typename T> class NftInterpreter {
 public:
-  NftInterpreter(NftInstance<T> instance, std::vector<std::string> files)
-      : instance_(std::move(instance)), files_(std::move(files)) {}
+  NftInterpreter(NftInstance<T> instance, std::vector<std::string> files,
+                 const std::string &dump = "")
+      : instance_(std::move(instance)), files_(std::move(files)) {
+    if (!dump.empty()) {
+      if (!instance_.write) {
+        throw std::runtime_error("--dump is not supported by this interpreter");
+      }
+      dump_.open(dump);
+      if (!dump_) {
+        throw std::runtime_error("could not open file " + dump);
+      }
+    }
+  }
 
   void run_program(std::ifstream &input) {
     const std::vector<SSA_Call> program{parse_program(input)};
@@ -125,6 +143,9 @@ public:
         bench::report("states", states);
         bench::report("transitions", transitions);
         bench::report("result", empty);
+        if (dump_.is_open()) {
+          instance_.write(aut, dump_);
+        }
         break;
       }
       default:
@@ -138,6 +159,7 @@ private:
   std::vector<std::string> files_;
   std::map<std::string, T> table_{};
   std::vector<T> all_{};
+  std::ofstream dump_{};
 
   static std::string op_name(OPERATION op) {
     for (const auto &[name, value] : STR_OP) {
@@ -297,7 +319,11 @@ int nft_interpreter_main(
     // Args reads the options after its first argument, here the program.
     bench::Args args{argc - 1, argv + 1};
     NftInstance<T> instance{make(args)};
+    const std::string dump{args.option("dump", "")};
     if (matasc::is_script(argv[1])) {
+      if (!dump.empty()) {
+        throw std::runtime_error("--dump is for '.emp' programs only");
+      }
       const std::map<std::string, std::string> params{
           matasc::parse_params(args.values("param"))};
       args.done();
@@ -309,7 +335,7 @@ int nft_interpreter_main(
     if (!input) {
       throw std::runtime_error(std::string{"could not open file "} + argv[1]);
     }
-    NftInterpreter<T> interpreter{std::move(instance), args.files};
+    NftInterpreter<T> interpreter{std::move(instance), args.files, dump};
     interpreter.run_program(input);
   } catch (const std::bad_alloc &) {
     throw;

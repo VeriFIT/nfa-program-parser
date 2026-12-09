@@ -18,8 +18,8 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <utility>
-#include <vector>
 
 #include "interpreter/nft_interpreter.h"
 #include "utils/args.hh"
@@ -172,6 +172,37 @@ int main(int argc, char **argv) {
         arcs += line->target != -1 ? 1 : 0;
       }
       return std::pair{states, arcs};
+    };
+    instance.write = [](const Fsm &net, std::ostream &out) {
+      std::unordered_map<int, mata::Symbol> symbols{{0, mata::nft::EPSILON}};
+      for (const sigma *entry{net->sigma}; entry != nullptr;
+           entry = entry->next) {
+        // 1 and 2 are foma's UNKNOWN and IDENTITY, which no operation here
+        // introduces.
+        if (entry->number > 2) {
+          symbols.emplace(entry->number, std::stoul(entry->symbol));
+        }
+      }
+      bench::PairTransducer pair{};
+      for (const fsm_state *line{net->states}; line->state_no != -1; ++line) {
+        const auto state{static_cast<size_t>(line->state_no)};
+        pair.num_of_states = std::max(pair.num_of_states, state + 1);
+        // A state's first line carries its flags.
+        if (line == net->states || (line - 1)->state_no != line->state_no) {
+          if (line->start_state == 1) {
+            pair.initial.push_back(state);
+          }
+          if (line->final_state == 1) {
+            pair.final.push_back(state);
+          }
+        }
+        if (line->target != -1) {
+          pair.transitions.push_back({state, symbols.at(line->in),
+                                      symbols.at(line->out),
+                                      static_cast<size_t>(line->target)});
+        }
+      }
+      bench::write_mata_section(out, pair);
     };
     return instance;
   });

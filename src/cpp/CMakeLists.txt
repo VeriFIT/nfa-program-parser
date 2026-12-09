@@ -13,6 +13,11 @@ if (MATA_INTERPRETERS)
     target_include_directories(mata-bdd-emp-interpreter PRIVATE ${MATA_INCLUDE_DIR})
     target_include_directories(mata-nft-emp-interpreter PRIVATE ${MATA_INCLUDE_DIR})
 
+    # When libmata comes from its CMake package it already carries mimalloc;
+    # when MATA_LINK is a bare archive, add it so malloc is interposed.
+    if (NOT TARGET mata::libmata AND MALLOCLINK)
+        set(MATA_LINK ${MATA_LINK} ${MALLOCLINK})
+    endif()
     target_link_libraries(debug-emp-interpreter PUBLIC ${MATA_LINK})
     target_link_libraries(mata-emp-interpreter PUBLIC ${MATA_LINK})
     target_link_libraries(mata-bdd-emp-interpreter PUBLIC ${MATA_LINK})

@@ -96,3 +96,23 @@ def load_through_pairs(files, convert):
     nfts = load_nft_sections(files)
     pairs = measure("pairconversion", lambda: [to_pair_transducer(nft) for nft in nfts])
     return [convert(pair) for pair in pairs]
+
+
+def write_mata_section(out, pair):
+    """Writes pair as an '@NFT-explicit' section of two levels, as bench::write_mata_section() does: a state of
+    level 1 for every transition, '<eps>' for EPSILON."""
+    def symbol(value):
+        return "<eps>" if value == EPSILON else str(value)
+    states = pair.num_of_states + len(pair.transitions)
+    lines = [
+        "@NFT-explicit",
+        "%Alphabet-auto",
+        "%Initial" + "".join(f" q{state}" for state in pair.initial),
+        "%Final" + "".join(f" q{state}" for state in pair.final),
+        "%Levels" + "".join(f" q{state}:{0 if state < pair.num_of_states else 1}" for state in range(states)),
+        "%LevelsNum 2",
+    ]
+    for middle, (source, symi, symo, target) in enumerate(pair.transitions, start=pair.num_of_states):
+        lines.append(f"q{source} {symbol(symi)} q{middle}")
+        lines.append(f"q{middle} {symbol(symo)} q{target}")
+    out.write("\n".join(lines) + "\n")

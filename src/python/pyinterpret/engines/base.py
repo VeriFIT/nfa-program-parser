@@ -202,3 +202,8 @@ class NftEngine(abc.ABC, metaclass=EngineMeta):
     @abc.abstractmethod
     def size(self, aut: Any) -> tuple[int, int]:
         """The states and transitions of aut in the library's representation."""
+
+    def write(self, aut: Any, out) -> None:
+        """Writes aut to the text stream out as an '@NFT-explicit' section of two levels in mata's symbols
+        (nft_load.write_mata_section), a language as its identity; needed by '--dump' only."""
+        raise RuntimeError("--dump is not supported by this engine")
