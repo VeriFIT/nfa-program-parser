@@ -10,6 +10,9 @@
 #include <cstdint>
 #include <fstream>
 #include <functional>
+#include <memory>
+#include <optional>
+#include <ostream>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -69,17 +72,18 @@ struct PairTransducer {
 /// @p nft, an NFT of two levels, as a PairTransducer: its states of level 0,
 /// and a transition for every two consecutive transitions through a state of
 /// level 1. A jump, a transition from level 0 to level 0, reads its symbol on
-/// both tapes, as JumpMode::RepeatSymbol reads it. Epsilon stays EPSILON.
+/// both tapes, as JumpMode::RepeatSymbol reads it. Epsilon stays EPSILON. An
+/// NFT of one level, a language, gives its identity transducer.
 inline PairTransducer to_pair_transducer(const mata::nft::Nft &nft) {
   using mata::nft::Level;
-  if (nft.levels.num_of_levels != 2) {
+  if (nft.levels.num_of_levels != 2 && nft.levels.num_of_levels != 1) {
     throw std::runtime_error("an NFT of " +
                              std::to_string(nft.levels.num_of_levels) +
                              " levels is not a transducer of two tapes");
   }
   const size_t num_of_states{nft.num_of_states()};
   const auto level = [&](mata::nft::State state) -> Level {
-    return nft.levels[state];
+    return nft.levels.num_of_levels == 1 ? 0 : nft.levels[state];
   };
   const auto check_symbol = [](mata::Symbol symbol) {
     if (symbol == mata::nft::DONT_CARE) {
@@ -135,6 +139,37 @@ inline PairTransducer to_pair_transducer(const mata::nft::Nft &nft) {
   return result;
 }
 
+/// Writes @p pair as an '@NFT-explicit' section of two levels, which
+/// load_nft_sections() reads back: a state of level 1 for every transition,
+/// '<eps>' for EPSILON.
+inline void write_mata_section(std::ostream &out, const PairTransducer &pair) {
+  const auto symbol = [](mata::Symbol value) {
+    return value == mata::nft::EPSILON ? std::string{"<eps>"}
+                                       : std::to_string(value);
+  };
+  out << "@NFT-explicit\n%Alphabet-auto\n%Initial";
+  for (const size_t state : pair.initial) {
+    out << " q" << state;
+  }
+  out << "\n%Final";
+  for (const size_t state : pair.final) {
+    out << " q" << state;
+  }
+  const size_t num_of_states{pair.num_of_states + pair.transitions.size()};
+  out << "\n%Levels";
+  for (size_t state{0}; state < num_of_states; ++state) {
+    out << " q" << state << ':' << (state < pair.num_of_states ? 0 : 1);
+  }
+  out << "\n%LevelsNum 2\n";
+  size_t middle{pair.num_of_states};
+  for (const PairTransducer::Transition &transition : pair.transitions) {
+    out << 'q' << transition.source << ' ' << symbol(transition.input) << " q"
+        << middle << "\nq" << middle << ' ' << symbol(transition.output)
+        << " q" << transition.target << '\n';
+    ++middle;
+  }
+}
+
 /// The symbols of a set of transducers as dense labels 1, 2, ... in the order
 /// of the symbols, the label 0 being epsilon, for libraries whose labels are
 /// small integers.
@@ -177,12 +212,14 @@ private:
 /// section of every file, converted by the pinned libmata (timed as
 /// 'mataparsing' and 'pairconversion') and then by @p convert, given the
 /// labels of all the transducers, into the library's transducer; @p convert
-/// times the construction itself as 'construction'.
+/// times the construction itself as 'construction'. The labels are kept in
+/// @p labels, if given, to map the labels of results back to symbols.
 template <typename Convert>
-auto load_through_pairs(Convert convert) {
+auto load_through_pairs(Convert convert,
+                        std::shared_ptr<std::optional<Labels>> labels = {}) {
   using Transducer = std::invoke_result_t<Convert &, const PairTransducer &,
                                           const Labels &>;
-  return [convert](const std::vector<std::string> &files) {
+  return [convert, labels](const std::vector<std::string> &files) {
     const std::vector<mata::nft::Nft> nfts{load_nft_sections(files)};
     const std::vector<PairTransducer> pairs{measure("pairconversion", [&] {
       std::vector<PairTransducer> result{};
@@ -192,11 +229,11 @@ auto load_through_pairs(Convert convert) {
       }
       return result;
     })};
-    const Labels labels{pairs};
+    const Labels &used{labels ? labels->emplace(pairs) : Labels{pairs}};
     std::vector<Transducer> result{};
     result.reserve(pairs.size());
     for (const PairTransducer &pair : pairs) {
-      result.push_back(convert(pair, labels));
+      result.push_back(convert(pair, used));
     }
     return result;
   };

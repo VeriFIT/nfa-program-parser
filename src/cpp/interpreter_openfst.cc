@@ -19,6 +19,13 @@
 // - union adds an epsilon arc (or a new start state with two) to the operands'
 //   start states, where mata's union_nondet() unites the initial states;
 //   concat adds epsilon arcs from the final states of the left operand.
+//
+//   --normalize=no|yes  'yes' gives the results the form mata's have: the
+//       languages of image, preimage, domain and range and the result of
+//       concat without epsilon arcs (RmEpsilon(), which also trims), invert
+//       trimmed (Connect()).
+#include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -31,6 +38,7 @@
 #include <fst/dfs-visit.h>
 #include <fst/invert.h>
 #include <fst/project.h>
+#include <fst/rmepsilon.h>
 #include <fst/union.h>
 #include <fst/vector-fst.h>
 
@@ -125,35 +133,53 @@ private:
 } // namespace
 
 int main(int argc, char **argv) {
-  return nft_interpreter_main<StdVectorFst>(argc, argv, [](bench::Args &) {
+  return nft_interpreter_main<StdVectorFst>(argc, argv, [](bench::Args &args) {
+    const std::string normalize{args.option("normalize", "no")};
+    if (normalize != "no" && normalize != "yes") {
+      throw std::invalid_argument("--normalize=" + normalize);
+    }
+    // With --normalize=yes, an operation whose mata result is trimmed and has
+    // no epsilon transitions removes epsilon from its result too, which
+    // RmEpsilon() connects (trims) after.
+    const auto normal = [normalize](StdVectorFst &&result) {
+      if (normalize == "yes") {
+        fst::RmEpsilon(&result);
+      }
+      return std::move(result);
+    };
+    auto labels{std::make_shared<std::optional<bench::Labels>>()};
+
     NftInstance<StdVectorFst> instance{};
-    instance.load = bench::load_through_pairs(to_fst);
+    instance.load = bench::load_through_pairs(to_fst, labels);
     instance.compose = compose;
-    instance.image = [](const StdVectorFst &language,
-                        const StdVectorFst &transducer) {
+    instance.image = [normal](const StdVectorFst &language,
+                              const StdVectorFst &transducer) {
       StdVectorFst result{compose(language, transducer)};
       fst::Project(&result, fst::ProjectType::OUTPUT);
-      return result;
+      return normal(std::move(result));
     };
-    instance.preimage = [](const StdVectorFst &transducer,
-                           const StdVectorFst &language) {
+    instance.preimage = [normal](const StdVectorFst &transducer,
+                                 const StdVectorFst &language) {
       StdVectorFst result{compose(transducer, language)};
       fst::Project(&result, fst::ProjectType::INPUT);
-      return result;
+      return normal(std::move(result));
     };
-    instance.domain = [](const StdVectorFst &nft) {
+    instance.domain = [normal](const StdVectorFst &nft) {
       StdVectorFst result{};
       fst::Project(nft, &result, fst::ProjectType::INPUT);
-      return checked(std::move(result), "domain");
+      return normal(checked(std::move(result), "domain"));
     };
-    instance.range = [](const StdVectorFst &nft) {
+    instance.range = [normal](const StdVectorFst &nft) {
       StdVectorFst result{};
       fst::Project(nft, &result, fst::ProjectType::OUTPUT);
-      return checked(std::move(result), "range");
+      return normal(checked(std::move(result), "range"));
     };
-    instance.invert = [](const StdVectorFst &nft) {
+    instance.invert = [normalize](const StdVectorFst &nft) {
       StdVectorFst result{};
       fst::Invert(nft, &result);
+      if (normalize == "yes") {
+        fst::Connect(&result);
+      }
       return checked(std::move(result), "invert");
     };
     instance.trim = [](const StdVectorFst &nft) {
@@ -171,10 +197,11 @@ int main(int argc, char **argv) {
       }
       return checked(std::move(result), "union");
     };
-    instance.concat = [](const StdVectorFst &lhs, const StdVectorFst &rhs) {
+    instance.concat = [normal](const StdVectorFst &lhs,
+                               const StdVectorFst &rhs) {
       StdVectorFst result{lhs};
       fst::Concat(&result, rhs);
-      return checked(std::move(result), "concat");
+      return normal(checked(std::move(result), "concat"));
     };
     // OpenFst has no emptiness test. Connect() on a copy, or
     // ShortestDistance(), would go through the whole FST; a DFS from the start
@@ -192,6 +219,29 @@ int main(int argc, char **argv) {
         arcs += nft.NumArcs(state);
       }
       return std::pair{static_cast<size_t>(nft.NumStates()), arcs};
+    };
+    instance.write = [labels](const StdVectorFst &nft, std::ostream &out) {
+      const auto symbol = [&](Label label) {
+        return label == 0 ? mata::nft::EPSILON : labels->value().symbol(label);
+      };
+      bench::PairTransducer pair{};
+      pair.num_of_states = static_cast<size_t>(nft.NumStates());
+      if (nft.Start() != fst::kNoStateId) {
+        pair.initial.push_back(static_cast<size_t>(nft.Start()));
+      }
+      for (StateId state{0}; state < nft.NumStates(); ++state) {
+        if (nft.Final(state) != Weight::Zero()) {
+          pair.final.push_back(static_cast<size_t>(state));
+        }
+        for (fst::ArcIterator<StdVectorFst> arcs{nft, state}; !arcs.Done();
+             arcs.Next()) {
+          const StdArc &arc{arcs.Value()};
+          pair.transitions.push_back(
+              {static_cast<size_t>(state), symbol(arc.ilabel),
+               symbol(arc.olabel), static_cast<size_t>(arc.nextstate)});
+        }
+      }
+      bench::write_mata_section(out, pair);
     };
     return instance;
   });

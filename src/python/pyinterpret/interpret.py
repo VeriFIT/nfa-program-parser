@@ -160,10 +160,15 @@ def load_nft_program(src):
 
 def run_nft(engine, program_src, files):
     """Runs the NFT program program_src on engine, an engine_base.NftEngine, and the '.mata' files files, as
-    nft_interpreter_main() of src/cpp/interpreter/nft_interpreter.h does. The engines know no '--<option>'."""
+    nft_interpreter_main() of src/cpp/interpreter/nft_interpreter.h does. The one option is '--dump=FILE', which
+    writes every automaton is_empty checks to FILE (engine.write)."""
+    dump = None
     for arg in files:
-        if arg.startswith("--"):
+        if arg.startswith("--dump="):
+            dump = arg[len("--dump="):]
+        elif arg.startswith("--"):
             raise RuntimeError(f"unknown option {arg}")
+    files = [arg for arg in files if not arg.startswith("--")]
     if not os.path.exists(program_src):
         raise RuntimeError(f"could not open file {program_src}")
     program = load_nft_program(program_src)
@@ -172,6 +177,7 @@ def run_nft(engine, program_src, files):
         raise RuntimeError(f"loaded {len(loaded)} automata from {len(files)} files")
 
     table, every, loaded_next = {}, [], 0
+    dump_out = open(dump, "w") if dump else None
 
     def operand(operation, params, index):
         if index >= len(params):
@@ -203,6 +209,8 @@ def run_nft(engine, program_src, files):
             report("states", states)
             report("transitions", transitions)
             report("result", bool(empty))
+            if dump_out is not None:
+                engine.write(aut, dump_out)
         else:
             if result is None:
                 raise RuntimeError(f"the result of '{operation}' is not bound to a variable")
@@ -221,6 +229,8 @@ def run_nft(engine, program_src, files):
                 aut = operand(operation, params, 0)
                 call = lambda: op(aut)
             table[result] = measure_auto(NFT_OPERATIONS[operation], call)
+    if dump_out is not None:
+        dump_out.close()
 
 
 def launch():
