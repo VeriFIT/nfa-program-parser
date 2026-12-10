@@ -6,6 +6,18 @@ Alternatively, `nix develop` drops you into a shell with `libmata` and the
 Python dependencies already available, and `nix build` / `nix run` produce
 the C++ and Python interpreters directly (see `flake.nix`).
 
+# Comparing transducer sizes
+
+The NFT interpreters' `.emp` runs report each library's native `states` and
+`transitions`. Run with `--pair-size=yes` to also report `level0_states` and
+`pair_edges` for each `is_empty` check. A Mata edge counts once per two-step
+path through an intermediate state, or once for a direct level-0 jump. A
+one-level language counts as an identity transducer. OpenFst, foma and FAdo
+already store one arc per pair transition. These are structural counts, not
+counts of distinct accepted pairs; parallel paths and ε are counted, and
+symbolic labels are not expanded. Collect these metrics separately from timing
+and memory runs: counting has a cost outside the operation timer.
+
 # Mata Script
 
 Every C++ interpreter runs a program whose name ends in `.matasc` as Mata Script, the script language of mata's

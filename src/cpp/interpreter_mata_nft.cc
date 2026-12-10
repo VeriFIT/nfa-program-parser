@@ -86,6 +86,34 @@ int main(int argc, char **argv) {
     instance.size = [](const Nft &nft) {
       return std::pair{nft.num_of_states(), nft.delta.num_of_transitions()};
     };
+    instance.pair_size = [](const Nft &nft) {
+      if (nft.levels.num_of_levels == 1) {
+        return std::pair{nft.num_of_states(), nft.delta.num_of_transitions()};
+      }
+      if (nft.levels.num_of_levels != 2) {
+        throw std::runtime_error("--pair-size requires one or two levels");
+      }
+      size_t states{0};
+      size_t edges{0};
+      for (mata::nft::State source{0}; source < nft.num_of_states(); ++source) {
+        if (nft.levels[source] != 0) {
+          continue;
+        }
+        ++states;
+        for (const auto &first : nft.delta[source]) {
+          for (const auto target : first.targets) {
+            if (nft.levels[target] == 0) {
+              ++edges;
+            } else {
+              for (const auto &second : nft.delta[target]) {
+                edges += second.targets.size();
+              }
+            }
+          }
+        }
+      }
+      return std::pair{states, edges};
+    };
     instance.write = [](const Nft &nft, std::ostream &out) {
       bench::write_mata_section(out, bench::to_pair_transducer(nft));
     };
