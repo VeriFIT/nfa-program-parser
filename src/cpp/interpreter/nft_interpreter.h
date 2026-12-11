@@ -64,6 +64,8 @@ template <typename T> struct NftInstance {
   std::function<bool(const T &)> is_empty;
   /// The states and transitions of @p aut in the library's representation.
   std::function<std::pair<size_t, size_t>(const T &aut)> size;
+  /// Comparable size for a library whose arcs do not already read both tapes.
+  std::function<std::pair<size_t, size_t>(const T &aut)> pair_size;
   /// Writes @p aut as an '@NFT-explicit' section of two levels, in mata's
   /// symbols (bench::write_mata_section()); needed by '--dump' only.
   std::function<void(const T &aut, std::ostream &out)> write;
@@ -92,8 +94,9 @@ matasc::Library<T> script_library(const NftInstance<T> &instance) {
 template <typename T> class NftInterpreter {
 public:
   NftInterpreter(NftInstance<T> instance, std::vector<std::string> files,
-                 const std::string &dump = "")
-      : instance_(std::move(instance)), files_(std::move(files)) {
+                 const std::string &dump, bool report_pair_size = false)
+      : instance_(std::move(instance)), files_(std::move(files)),
+        report_pair_size_(report_pair_size) {
     if (!dump.empty()) {
       if (!instance_.write) {
         throw std::runtime_error("--dump is not supported by this interpreter");
@@ -139,9 +142,16 @@ public:
         const T &aut{operand(call, 0)};
         const bool empty{bench::measure_auto(
             "emptiness_check", [&] { return instance_.is_empty(aut); })};
-        const auto [states, transitions] = instance_.size(aut);
+        const auto size = instance_.size(aut);
+        const auto [states, transitions] = size;
         bench::report("states", states);
         bench::report("transitions", transitions);
+        if (report_pair_size_) {
+          const auto [level0_states, pair_edges] =
+              instance_.pair_size ? instance_.pair_size(aut) : size;
+          bench::report("level0_states", level0_states);
+          bench::report("pair_edges", pair_edges);
+        }
         bench::report("result", empty);
         if (dump_.is_open()) {
           instance_.write(aut, dump_);
@@ -160,6 +170,7 @@ private:
   std::map<std::string, T> table_{};
   std::vector<T> all_{};
   std::ofstream dump_{};
+  bool report_pair_size_;
 
   static std::string op_name(OPERATION op) {
     for (const auto &[name, value] : STR_OP) {
@@ -330,12 +341,17 @@ int nft_interpreter_main(
       return matasc::run_file(argv[1], script_library(instance), args.files,
                               params);
     }
+    const std::string pair_size{args.option("pair-size", "no")};
+    if (pair_size != "yes" && pair_size != "no") {
+      throw std::invalid_argument("--pair-size must be 'yes' or 'no'");
+    }
     args.done();
     std::ifstream input{argv[1]};
     if (!input) {
       throw std::runtime_error(std::string{"could not open file "} + argv[1]);
     }
-    NftInterpreter<T> interpreter{std::move(instance), args.files, dump};
+    NftInterpreter<T> interpreter{std::move(instance), args.files, dump,
+                                  pair_size == "yes"};
     interpreter.run_program(input);
   } catch (const std::bad_alloc &) {
     throw;

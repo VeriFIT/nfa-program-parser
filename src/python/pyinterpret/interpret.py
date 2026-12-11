@@ -161,13 +161,19 @@ def load_nft_program(src):
 def run_nft(engine, program_src, files):
     """Runs the NFT program program_src on engine, an engine_base.NftEngine, and the '.mata' files files, as
     nft_interpreter_main() of src/cpp/interpreter/nft_interpreter.h does. The one option is '--dump=FILE', which
-    writes every automaton is_empty checks to FILE (engine.write)."""
+    writes every automaton is_empty checks to FILE (engine.write). With --pair-size=yes, also reports the size in
+    the form of a transducer of pairs."""
     dump = None
+    pair_size = "no"
     for arg in files:
         if arg.startswith("--dump="):
-            dump = arg[len("--dump="):]
+            dump = arg[len("--dump=") :]
+        elif arg.startswith("--pair-size="):
+            pair_size = arg[len("--pair-size=") :]
         elif arg.startswith("--"):
             raise RuntimeError(f"unknown option {arg}")
+    if pair_size not in ("yes", "no"):
+        raise ValueError("--pair-size must be 'yes' or 'no'")
     files = [arg for arg in files if not arg.startswith("--")]
     if not os.path.exists(program_src):
         raise RuntimeError(f"could not open file {program_src}")
@@ -208,6 +214,9 @@ def run_nft(engine, program_src, files):
             states, transitions = engine.size(aut)
             report("states", states)
             report("transitions", transitions)
+            if pair_size == "yes":
+                report("level0_states", states)
+                report("pair_edges", transitions)
             report("result", bool(empty))
             if dump_out is not None:
                 engine.write(aut, dump_out)
