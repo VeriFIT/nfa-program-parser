@@ -12,6 +12,7 @@ number-of-* go away: an .emp interpreter prints its own 'operation' and 'result'
 translated program also covers its final emptiness or inclusion check. Anything else exits with status 2, naming
 the construct.
 """
+
 import sys
 from dataclasses import dataclass
 
@@ -23,6 +24,7 @@ class Lazy:
     """A projection or inversion, written only where an operand needs it as an automaton: the language operand of
     an image is the transducer itself, whose input tape is the language (the benchmarks write a language as its
     identity transducer), and an image under an inversion is a preimage."""
+
     operation: str
     operand: object
     variable: str = None
@@ -72,8 +74,19 @@ UNARY = {
     "nft:trim": "trim",
 }
 EVERY = {"nfa:intersection": "interall", "nfa:union-nondeterministic": "unionall", "nft:compose": "composeall"}
-DROPPED_OPERATIONS = {"nfa:number-of-states", "nfa:number-of-transitions", "nft:number-of-states",
-                      "nft:number-of-transitions", "concat", "to-string", "not", "=", "+", "-", "<"}
+DROPPED_OPERATIONS = {
+    "nfa:number-of-states",
+    "nfa:number-of-transitions",
+    "nft:number-of-states",
+    "nft:number-of-transitions",
+    "concat",
+    "to-string",
+    "not",
+    "=",
+    "+",
+    "-",
+    "<",
+}
 
 
 def untranslatable(what, node):
@@ -170,8 +183,9 @@ class Translator:
         if head == "nft:apply":
             transducer, language = values
             if isinstance(transducer, Lazy) and transducer.operation == "invert" and transducer.variable is None:
-                return self.statement("preimage", [self.automaton(transducer.operand, node),
-                                                   self.language(language, node)], node)
+                return self.statement(
+                    "preimage", [self.automaton(transducer.operand, node), self.language(language, node)], node
+                )
             return self.statement("image", [self.language(language, node), self.automaton(transducer, node)], node)
         if head in ("nfa:language-empty?", "nft:language-empty?"):
             return Decision("is_empty", (values[0],))
@@ -186,8 +200,12 @@ class Translator:
             return DROPPED
         if head == "list":
             # Only an integer literal survives as itself: the levels of a projection.
-            return Items(tuple(argument.value if not hasattr(argument, "items") and argument.kind == "int"
-                               else value for argument, value in zip(node.items[1:], values)))
+            return Items(
+                tuple(
+                    argument.value if not hasattr(argument, "items") and argument.kind == "int" else value
+                    for argument, value in zip(node.items[1:], values)
+                )
+            )
         if head == "list:reduce":
             function, items = values
             if not isinstance(function, Function):

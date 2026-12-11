@@ -11,6 +11,7 @@ Where FAdo's work differs from mata's:
   - union/concat on transducers keep both operands whole, as mata's do, but for the useless states _concat drops;
     on languages FAdo's NFA operations add fresh initial/final states linked by Epsilon.
 """
+
 from typing import Any
 
 from FAdo import transducers
@@ -116,6 +117,7 @@ def _construct(pair):
         for source, symi, symo, target in pair.transitions:
             sft.addTransition(source, _symbol(symi), _symbol(symo), target)
         return sft
+
     return measure("construction", build)
 
 
@@ -163,6 +165,7 @@ class FadoNftEngine(engine_base.NftEngine):
     def write(self, aut: Any, out) -> None:
         def symbol(value):
             return EPSILON if value == Epsilon else int(value)
+
         pair = PairTransducer(len(aut.States), sorted(aut.Initial), sorted(aut.Final))
         transducer = _is_transducer(aut)
         for source, posts in aut.delta.items():

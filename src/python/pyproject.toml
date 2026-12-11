@@ -33,3 +33,10 @@ include = [
     "pyinterpret*",
 ]
 namespaces = true
+
+# The style of the Python sources, so that 'ruff format' (and editors running it on save) keeps them as written.
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.format]
+quote-style = "preserve"

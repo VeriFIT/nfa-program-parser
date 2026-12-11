@@ -59,4 +59,3 @@ class MataEngine(engine_base.Engine):
     @timed(timer="emptiness_check")
     def is_empty(self, aut: Any) -> bool:
         return aut.is_lang_empty()
-

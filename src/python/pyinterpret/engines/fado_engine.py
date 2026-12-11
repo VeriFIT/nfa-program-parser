@@ -20,9 +20,7 @@ class FadoEngine(engine_base.Engine):
 
     def on_demand_determinize_all(self, automata: list[fa.DFA | fa.NFA]):
         if any(isinstance(aut, fa.DFA) for aut in automata):
-            return [
-                self.determinize(aut) if isinstance(aut, fa.NFA) else aut for aut in automata
-            ]
+            return [self.determinize(aut) if isinstance(aut, fa.NFA) else aut for aut in automata]
         else:
             return automata
 
@@ -54,11 +52,7 @@ class FadoEngine(engine_base.Engine):
                 nfa.addFinal(nfa.stateIndex(fin, True))
             for trans in aut.iterate():
                 sigma.add(trans.symbol)
-                nfa.addTransition(
-                    nfa.stateIndex(trans.source, True),
-                    trans.symbol,
-                    nfa.stateIndex(trans.target, True)
-                )
+                nfa.addTransition(nfa.stateIndex(trans.source, True), trans.symbol, nfa.stateIndex(trans.target, True))
             db[token] = nfa
         for aut in db.values():
             aut.setSigma(list(sigma))

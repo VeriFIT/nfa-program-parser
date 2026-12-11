@@ -1,5 +1,6 @@
 """FadoNftEngine's union and concatenation of transducers with an initial or final state without transitions, on
 which FAdo 2.2.0's SFT.union and SFT.concat raise DFAstateUnknown."""
+
 import unittest
 
 from tests.support import available
@@ -7,6 +8,7 @@ from tests.support import available
 
 def sft(states, initial, final, transitions):
     from FAdo.transducers import SFT
+
     aut = SFT()
     aut.States = list(range(states))
     for state in initial:
@@ -22,6 +24,7 @@ def sft(states, initial, final, transitions):
 class LoneStates(unittest.TestCase):
     def setUp(self):
         from pyinterpret.engines.fado_nft_engine import FadoNftEngine
+
         self.engine = FadoNftEngine()
         # a to b.
         self.a_to_b = sft(2, [0], [1], [(0, "a", "b", 1)])
