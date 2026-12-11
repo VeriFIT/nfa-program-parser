@@ -179,6 +179,8 @@
             pkgs.cmake
             pkgs.gdb
             mata
+            # A static libfoma (FOMA_INTERPRETER) reads compressed networks with zlib.
+            pkgs.zlib
             pythonEnv
           ];
         };
