@@ -34,9 +34,7 @@ class AutomataLibEngine(engine_base.Engine):
 
     def on_demand_determinize_all(self, automata: list[dfa.DFA | nfa.NFA]):
         if any(isinstance(aut, dfa.DFA) for aut in automata):
-            return [
-                self.determinize(aut) if isinstance(aut, nfa.NFA) else aut for aut in automata
-            ]
+            return [self.determinize(aut) if isinstance(aut, nfa.NFA) else aut for aut in automata]
         else:
             return automata
 
@@ -72,7 +70,8 @@ class AutomataLibEngine(engine_base.Engine):
                 f"q{state}": {
                     f"{symbol}": {f"q{t}" for t in targets} for (symbol, targets) in transitions[state].items()
                 }
-                for state in aut_states if state in transitions.keys()
+                for state in aut_states
+                if state in transitions.keys()
             }
             initial_state = f"q{aut_initial_states[0]}"
             states.add(initial_state)
@@ -83,7 +82,7 @@ class AutomataLibEngine(engine_base.Engine):
                 input_symbols=input_symbols,
                 transitions=transitions,
                 initial_state=initial_state,
-                final_states=final_states
+                final_states=final_states,
             )
             db[token] = nfa_aut
         return db

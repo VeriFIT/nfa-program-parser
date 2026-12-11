@@ -6,6 +6,7 @@ that is not a declaration or an option runs; its operations map onto the engine'
 suppressed. Anything outside the subset, or an operation the engine lacks, is rejected before any automaton is
 loaded. Exit status: 0, 1 if an assertion failed, 2 on an error.
 """
+
 import contextlib
 import os
 import sys
@@ -40,6 +41,7 @@ def position(node):
 @dataclass(frozen=True)
 class Atom:
     """A token other than a parenthesis: kind is name, keyword, input, int, string, bool or none."""
+
     kind: str
     value: object
     line: int
@@ -49,6 +51,7 @@ class Atom:
 @dataclass(frozen=True)
 class Form:
     """A parenthesised sequence."""
+
     items: tuple
     line: int
     column: int
@@ -212,6 +215,7 @@ OPTIONS = ("time-repeat", "time-operations", "alphabet")
 @dataclass(frozen=True)
 class Declaration:
     """A declare-input (variadic False) or declare-inputs."""
+
     name: str
     sort: str
     variadic: bool
@@ -254,8 +258,14 @@ class Checker:
         ('param', Parameter), ('define', name, expression), ('exit',), ('expression', expression)."""
         program, declarations_open = [], True
         for index, form in enumerate(forms):
-            head = form.items[0].value if isinstance(form, Form) and form.items and \
-                isinstance(form.items[0], Atom) and form.items[0].kind == "name" else None
+            head = (
+                form.items[0].value
+                if isinstance(form, Form)
+                and form.items
+                and isinstance(form.items[0], Atom)
+                and form.items[0].kind == "name"
+                else None
+            )
             if head == "mata-script":
                 if index != 0:
                     raise ScriptError("mata-script must be the first form", form.line, form.column)
@@ -266,13 +276,17 @@ class Checker:
                 keyword = form.items[1].value
                 if head == "set-option":
                     if keyword not in OPTIONS:
-                        raise ScriptError(f"option :{keyword} is not supported by this interpreter",
-                                          form.line, form.column)
+                        raise ScriptError(
+                            f"option :{keyword} is not supported by this interpreter", form.line, form.column
+                        )
                     program.append(("option", keyword, self.expression(form.items[2]), form))
             elif head in ("declare-input", "declare-inputs", "declare-param"):
                 if not declarations_open:
-                    raise ScriptError("declarations must come before every form other than set-option and "
-                                      "set-info", form.line, form.column)
+                    raise ScriptError(
+                        "declarations must come before every form other than set-option and set-info",
+                        form.line,
+                        form.column,
+                    )
                 program.append(self.declaration(head, form))
             else:
                 declarations_open = False
@@ -293,15 +307,25 @@ class Checker:
         if not items or not isinstance(items[0], Atom) or items[0].kind != "string":
             raise ScriptError("mata-script needs the language version", form.line, form.column)
         if items[0].value != "0.1.0":
-            raise ScriptError(f"language version '{items[0].value}' is not supported by this interpreter",
-                              items[0].line, items[0].column)
+            raise ScriptError(
+                f"language version '{items[0].value}' is not supported by this interpreter",
+                items[0].line,
+                items[0].column,
+            )
         rest = items[1:]
         while rest:
             keyword = rest[0]
-            if not isinstance(keyword, Atom) or keyword.kind != "keyword" or len(rest) < 2 \
-                    or keyword.value not in ("requires", "profile"):
-                raise ScriptError("mata-script takes :requires (names…) and :profile name",
-                                  getattr(keyword, "line", form.line), getattr(keyword, "column", form.column))
+            if (
+                not isinstance(keyword, Atom)
+                or keyword.kind != "keyword"
+                or len(rest) < 2
+                or keyword.value not in ("requires", "profile")
+            ):
+                raise ScriptError(
+                    "mata-script takes :requires (names…) and :profile name",
+                    getattr(keyword, "line", form.line),
+                    getattr(keyword, "column", form.column),
+                )
             rest = rest[2:]
 
     def declaration(self, head, form):
@@ -391,8 +415,9 @@ class Checker:
                 arguments.append(self.expression(item))
         fewest, most, _ = SIGNATURES[name]
         if len(arguments) < fewest or (most is not None and len(arguments) > most):
-            expected = f"{fewest}" if fewest == most else f"at least {fewest}" if most is None \
-                else f"{fewest} to {most}"
+            expected = (
+                f"{fewest}" if fewest == most else f"at least {fewest}" if most is None else f"{fewest} to {most}"
+            )
             raise ScriptError(f"'{name}' takes {expected} arguments, not {len(arguments)}", node.line, node.column)
         return Form((head, *arguments), node.line, node.column)
 
@@ -418,8 +443,12 @@ class Checker:
         try:
             bindings = []
             for binding in node.items[1].items:
-                if not isinstance(binding, Form) or len(binding.items) != 2 or \
-                        not isinstance(binding.items[0], Atom) or binding.items[0].kind != "name":
+                if (
+                    not isinstance(binding, Form)
+                    or len(binding.items) != 2
+                    or not isinstance(binding.items[0], Atom)
+                    or binding.items[0].kind != "name"
+                ):
                     raise ScriptError("a let binding is (name value)", binding.line, binding.column)
                 value = self.expression(binding.items[1])
                 name = binding.items[0].value
@@ -430,8 +459,11 @@ class Checker:
             body = tuple(self.expression(item) for item in node.items[2:])
         finally:
             self.scopes.pop()
-        return Form((node.items[0], Form(tuple(bindings), node.items[1].line, node.items[1].column), *body),
-                    node.line, node.column)
+        return Form(
+            (node.items[0], Form(tuple(bindings), node.items[1].line, node.items[1].column), *body),
+            node.line,
+            node.column,
+        )
 
 
 def check_parameters(program, given):
@@ -480,6 +512,7 @@ def levels(name, value):
 
 class NfaBackend:
     """An engine_base.Engine: the operations of the NFA interpreters, on the automata the emp loader gives."""
+
     input_sorts = ("Nfa", "Automaton")
 
     def __init__(self, engine):
@@ -497,12 +530,14 @@ class NfaBackend:
             "nfa:included?": lambda lib, args: lib(lambda: bool(e.inclusion(args[0], args[1]))),
             # is_included both ways: two calls, whatever the first answers.
             "nfa:equivalent?": lambda lib, args: lib(
-                lambda: all([bool(e.inclusion(args[0], args[1])), bool(e.inclusion(args[1], args[0]))])),
+                lambda: all([bool(e.inclusion(args[0], args[1])), bool(e.inclusion(args[1], args[0]))])
+            ),
         }
 
     def load(self, files):
         from pyinterpret import interpret
         from pyinterpret.nft_load import sections
+
         # mata's loader takes one automaton per file: a file of several sections goes in as one file per section.
         with tempfile.TemporaryDirectory() as directory:
             paths = []
@@ -524,6 +559,7 @@ class NfaBackend:
 class NftBackend:
     """An engine_base.NftEngine: the operations of the NFT interpreters; a language is whatever the engine's
     operations give for it, nft:to-nfa keeps a value as it is."""
+
     input_sorts = INPUT_SORTS
 
     def __init__(self, engine):
@@ -537,6 +573,7 @@ class NftBackend:
                 tape = levels("nft:project-to" if keep_input_tape else "nft:project-out", args[1])
                 domain = (tape == 0) == keep_input_tape
                 return lib(lambda: e.domain(args[0]) if domain else e.range(args[0]))
+
             return call
 
         union = lambda lib, args: fold(lambda a, b: lib(lambda: e.union(a, b)), args)
@@ -575,6 +612,7 @@ class NftBackend:
 @dataclass(frozen=True)
 class Operation:
     """An operation as a value, as list:reduce takes it."""
+
     name: str
 
 
@@ -634,8 +672,8 @@ class Interpreter:
             "assert": self.assertion,
             "list:length": lambda args: len(args[0]),
             "list:nth": self.nth,
-            "list:take": lambda args: args[0][:self.count("list:take", args[1])],
-            "list:drop": lambda args: args[0][self.count("list:drop", args[1]):],
+            "list:take": lambda args: args[0][: self.count("list:take", args[1])],
+            "list:drop": lambda args: args[0][self.count("list:drop", args[1]) :],
             "list:reduce": self.reduce,
         }
 
@@ -658,6 +696,7 @@ class Interpreter:
     def library(self, name):
         """A function running a call of the engine for the operation name: its output suppressed, timed as a
         record of name if :time-operations is on."""
+
         def call(work):
             with contextlib.redirect_stdout(DISCARD):
                 tic = time.perf_counter()
@@ -670,6 +709,7 @@ class Interpreter:
                     label = f"{name}#{count}"
                 self.record(label, repr(elapsed))
             return value
+
         return call
 
     # Core functions
@@ -794,12 +834,14 @@ class Interpreter:
         if self.quiet:
             return self.sequence(body)
         if self.time_repeat == "auto":
+
             def again():
                 self.quiet += 1
                 try:
                     self.sequence(body)
                 finally:
                     self.quiet -= 1
+
             value, seconds = time_auto(lambda: self.sequence(body), again)
         else:
             tic = time.perf_counter()
@@ -826,24 +868,32 @@ class Interpreter:
             text = self.parameters[parameter.name]
             if parameter.sort == "Int":
                 if not text.strip().lstrip('-').isdigit():
-                    raise ScriptError(f"--param {parameter.name}: '{text}' is not an Int",
-                                      parameter.node.line, parameter.node.column)
+                    raise ScriptError(
+                        f"--param {parameter.name}: '{text}' is not an Int", parameter.node.line, parameter.node.column
+                    )
                 value = int(text)
             elif parameter.sort == "Bool":
                 if text not in ("true", "false"):
-                    raise ScriptError(f"--param {parameter.name}: '{text}' is not a Bool",
-                                      parameter.node.line, parameter.node.column)
+                    raise ScriptError(
+                        f"--param {parameter.name}: '{text}' is not a Bool", parameter.node.line, parameter.node.column
+                    )
                 value = text == "true"
             else:
                 value = text
         elif parameter.default is not None:
             value = self.evaluate(parameter.default)
             if sort_of(value) != parameter.sort:
-                raise ScriptError(f"the default of '{parameter.name}' is not a {parameter.sort}",
-                                  parameter.node.line, parameter.node.column)
+                raise ScriptError(
+                    f"the default of '{parameter.name}' is not a {parameter.sort}",
+                    parameter.node.line,
+                    parameter.node.column,
+                )
         else:
-            raise ScriptError(f"no value for parameter '{parameter.name}'; give it with "
-                              f"--param={parameter.name}=VALUE", parameter.node.line, parameter.node.column)
+            raise ScriptError(
+                f"no value for parameter '{parameter.name}'; give it with --param={parameter.name}=VALUE",
+                parameter.node.line,
+                parameter.node.column,
+            )
         self.scopes[0][parameter.name] = value
 
     def load(self, declarations, files):
@@ -859,14 +909,18 @@ class Interpreter:
             if declaration.variadic:
                 value, remaining = tuple(remaining), []
             elif not remaining:
-                raise ScriptError(f"no input for '{declaration.name}': the inputs hold {len(automata)} automata",
-                                  declaration.node.line, declaration.node.column)
+                raise ScriptError(
+                    f"no input for '{declaration.name}': the inputs hold {len(automata)} automata",
+                    declaration.node.line,
+                    declaration.node.column,
+                )
             else:
                 value = remaining.pop(0)
             self.scopes[0][declaration.name] = value
         if remaining:
-            raise ScriptError(f"{len(remaining)} of the {len(automata)} automata of the inputs are not taken by a "
-                              "declaration")
+            raise ScriptError(
+                f"{len(remaining)} of the {len(automata)} automata of the inputs are not taken by a declaration"
+            )
 
     def run(self, program, files):
         declarations = [form[1] for form in program if form[0] == "input"]
@@ -899,7 +953,7 @@ def parse_arguments(arguments):
     parameters, files = {}, []
     for argument in arguments:
         if argument.startswith("--param="):
-            name, equals, value = argument[len("--param="):].partition('=')
+            name, equals, value = argument[len("--param=") :].partition('=')
             if not name or not equals:
                 raise ScriptError(f"{argument}: give a parameter as --param=NAME=VALUE")
             if name in parameters:
@@ -914,6 +968,7 @@ def parse_arguments(arguments):
 
 def backend_of(engine):
     import pyinterpret.engines.base as engine_base
+
     return NftBackend(engine) if isinstance(engine, engine_base.NftEngine) else NfaBackend(engine)
 
 

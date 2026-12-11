@@ -45,7 +45,7 @@ def load_program(src, automata_src):
             automata.append(inst[1])
         elif 'load_automata' in inst:
             assert len(automata) == 0 and "Unsupported (Either load automata explicitly or call load_automata alone)"
-            automata.extend([f"aut{i}" for i in range(1, len(automata_src)+1)])
+            automata.extend([f"aut{i}" for i in range(1, len(automata_src) + 1)])
         elif 'unionall' in inst:
             program.append((Operation.NaryUnion, inst[0]))
         elif 'interall' in inst:
@@ -80,11 +80,11 @@ def interpret_program(engine, program, automata_db, alphabet):
             automata_db[inst[1]] = engine.trim(engine.union(automata_db[inst[2][0]], automata_db[inst[2][1]]))
         elif inst[0] == Operation.Intersection:
             if len(inst[2]) == 2:
-                automata_db[inst[1]] = engine.trim(engine.intersection(automata_db[inst[2][0]], automata_db[inst[2][1]]))
+                automata_db[inst[1]] = engine.trim(
+                    engine.intersection(automata_db[inst[2][0]], automata_db[inst[2][1]])
+                )
             else:
-                automata_db[inst[1]] = engine.trim(engine.intersection_all([
-                    automata_db[aut] for aut in inst[2]
-                ]))
+                automata_db[inst[1]] = engine.trim(engine.intersection_all([automata_db[aut] for aut in inst[2]]))
         elif inst[0] == Operation.Concatenation:
             assert len(inst[2]) == 2 and "Only binary concatenation is currently supported"
             automata_db[inst[1]] = engine.trim(engine.concat(automata_db[inst[2][0]], automata_db[inst[2][1]]))
@@ -114,9 +114,7 @@ def load_automata_db(automata_tokens, automata_sources):
         die(f"not enough automata sources: {len(automata_tokens)} (need) vs {len(automata_sources)} (got)")
     alphabet = alph.OnTheFlyAlphabet()
     mata_automata = mata_parser.from_mata(automata_sources, alphabet)
-    return alphabet, {
-        key: aut for (key, aut) in zip(automata_tokens, mata_automata)
-    }
+    return alphabet, {key: aut for (key, aut) in zip(automata_tokens, mata_automata)}
 
 
 # The operations of NFT programs, as src/cpp/interpreter/nft_interpreter.h runs them, and the metric each is
@@ -148,7 +146,7 @@ def load_nft_program(src):
         op_at = 2 if len(tokens) > 1 and tokens[1] == '=' else 0
         if op_at >= len(tokens):
             raise RuntimeError(f"no operation after '=' in: {line}")
-        operation, params = tokens[op_at], tokens[op_at + 1:]
+        operation, params = tokens[op_at], tokens[op_at + 1 :]
         if operation not in NFT_OPERATIONS and operation not in ("load_automaton", "load_automata", "is_empty"):
             raise RuntimeError(f"operation '{operation}' is not supported by this interpreter")
         result = tokens[0] if op_at == 2 else None
@@ -244,8 +242,10 @@ def run_nft(engine, program_src, files):
 
 def launch():
     if len(sys.argv) < 3:
-        die(f"usage: python3 interpreter.py <ENGINE> <PROGRAM.emp|PROGRAM.matasc> [--param=NAME=VALUE...] "
-            "[AUT1.mata, ..., AUTn.mata]")
+        die(
+            f"usage: python3 interpreter.py <ENGINE> <PROGRAM.emp|PROGRAM.matasc> [--param=NAME=VALUE...] "
+            "[AUT1.mata, ..., AUTn.mata]"
+        )
     engine_name, program_src, automata_src = sys.argv[1], sys.argv[2], sys.argv[3:]
 
     # Imported before the 'overall' timer starts, as the eager imports used to be.
@@ -256,6 +256,7 @@ def launch():
         if engine_class is None:
             die(f"{engine_name} does not exist")
         from pyinterpret import matasc
+
         sys.exit(matasc.main(engine_class(), program_src, automata_src))
     if engine_class is not None and issubclass(engine_class, engine_base.NftEngine):
         try:

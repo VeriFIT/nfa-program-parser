@@ -30,8 +30,12 @@ class Workspace:
 
     def run(self, engine, script, *arguments):
         program = self.file("script.matasc", script)
-        return subprocess.run([sys.executable, "-m", "pyinterpret.interpret", engine, program, *arguments],
-                              capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(SOURCE)})
+        return subprocess.run(
+            [sys.executable, "-m", "pyinterpret.interpret", engine, program, *arguments],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PYTHONPATH": str(SOURCE)},
+        )
 
 
 def records(stdout):

@@ -1,6 +1,7 @@
 """Loading of the transducers of an NFT program as src/cpp/utils/nft_load.hh does it for the C++ interpreters:
 every '@NFT-explicit' section of every '.mata' file, read by mata's bindings ('mataparsing'), as a
 PairTransducer ('pairconversion'), from which an engine builds its own transducer ('construction')."""
+
 from dataclasses import dataclass, field
 
 import libmata.nft.nft as mata_nft
@@ -15,6 +16,7 @@ DONT_CARE = mata_nft.dont_care()
 class PairTransducer:
     """A transducer of two tapes whose transitions (source, input, output, target) read a mata symbol or EPSILON
     on each tape; states 0..num_of_states-1."""
+
     num_of_states: int = 0
     initial: list = field(default_factory=list)
     final: list = field(default_factory=list)
@@ -32,6 +34,7 @@ def sections(path):
 def load_nft_sections(files):
     """Every section of every file of files, in order, as a mata NFT, symbols read as the numbers they are written
     as and '<eps>' as EPSILON. Times 'mataparsing'."""
+
     def parse():
         nfts = []
         for path in files:
@@ -40,6 +43,7 @@ def load_nft_sections(files):
                     raise RuntimeError(f"{path}: a section is not an NFT")
                 nfts.append(mata_nft.parse_from_mata_string(section))
         return nfts
+
     return measure("mataparsing", parse)
 
 
@@ -101,8 +105,10 @@ def load_through_pairs(files, convert):
 def write_mata_section(out, pair):
     """Writes pair as an '@NFT-explicit' section of two levels, as bench::write_mata_section() does: a state of
     level 1 for every transition, '<eps>' for EPSILON."""
+
     def symbol(value):
         return "<eps>" if value == EPSILON else str(value)
+
     states = pair.num_of_states + len(pair.transitions)
     lines = [
         "@NFT-explicit",
