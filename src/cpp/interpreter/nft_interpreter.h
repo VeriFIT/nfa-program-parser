@@ -26,7 +26,16 @@
 // whatever form it has for languages. The interpreter times every operation
 // itself, as the name of the operation and as 'operation', with
 // bench::measure_auto(): most operations on these transducers take less than
-// a millisecond, which one timed call cannot measure.
+// a millisecond, which one timed call cannot measure. A library that sets
+// NftInstance::compose_all composes the operands of compose and composeall at
+// once instead of folding compose; compose copies its operands into a vector
+// first, untimed.
+//
+// Every is_empty also prints 'answer': the time of every operation timed so
+// far, as printed, plus this emptiness check, so that a library that defers
+// its work to the emptiness check (a lazy composition) compares with one that
+// does it eagerly. A program of several checks prints it once each, and
+// pycobench sums them.
 #ifndef NFT_INTERPRETER_H
 #define NFT_INTERPRETER_H
 
@@ -37,6 +46,7 @@
 #include <iostream>
 #include <map>
 #include <new>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -53,6 +63,9 @@ template <typename T> struct NftInstance {
   std::function<std::vector<T>(const std::vector<std::string> &files)> load;
   /// {(u, w) | (u, v) in lhs, (v, w) in rhs}.
   std::function<T(const T &lhs, const T &rhs)> compose;
+  /// When set, COMPOSEALL and COMPOSE run this on all operands at once instead
+  /// of folding `compose`.
+  std::function<T(std::span<const T> operands)> compose_all;
   std::function<T(const T &language, const T &transducer)> image;
   std::function<T(const T &transducer, const T &language)> preimage;
   std::function<T(const T &)> domain;
@@ -140,8 +153,9 @@ public:
         break;
       case EMPTINESS_CHECK: {
         const T &aut{operand(call, 0)};
-        const bool empty{bench::measure_auto(
-            "emptiness_check", [&] { return instance_.is_empty(aut); })};
+        const bool empty{
+            timed("emptiness_check", [&] { return instance_.is_empty(aut); })};
+        bench::detail::print_seconds("answer", timed_);
         const auto size = instance_.size(aut);
         const auto [states, transitions] = size;
         bench::report("states", states);
@@ -171,6 +185,8 @@ private:
   std::vector<T> all_{};
   std::ofstream dump_{};
   bool report_pair_size_;
+  /// The time of every operation timed so far, for 'answer'.
+  bench::Seconds timed_{0};
 
   static std::string op_name(OPERATION op) {
     for (const auto &[name, value] : STR_OP) {
@@ -188,7 +204,7 @@ private:
       return static_cast<bool>(instance_.load);
     case COMPOSE:
     case COMPOSEALL:
-      return static_cast<bool>(instance_.compose);
+      return instance_.compose || instance_.compose_all;
     case IMAGE:
       return static_cast<bool>(instance_.image);
     case PREIMAGE:
@@ -250,17 +266,35 @@ private:
     return result;
   }
 
-  template <typename F> T timed(std::string_view name, F &&f) {
-    return bench::measure_auto(name, std::forward<F>(f));
+  template <typename F>
+  std::invoke_result_t<F &> timed(std::string_view name, F &&f) {
+    return bench::measure_auto(name, std::forward<F>(f), true, &timed_);
+  }
+
+  T compose_all(std::span<const T> operands) {
+    if (operands.size() < 2) {
+      throw std::runtime_error("composing fewer than two operands");
+    }
+    return timed("compose", [&] { return instance_.compose_all(operands); });
   }
 
   T run(const SSA_Call &call) {
     switch (call.operation) {
     case COMPOSE: {
+      if (instance_.compose_all) {
+        std::vector<T> args{};
+        for (size_t i{0}; i < call.params.size(); ++i) {
+          args.push_back(operand(call, i));
+        }
+        return compose_all(args);
+      }
       const std::vector<const T *> args{operands(call)};
       return timed("compose", [&] { return fold(instance_.compose, args); });
     }
     case COMPOSEALL: {
+      if (instance_.compose_all) {
+        return compose_all(all_);
+      }
       std::vector<const T *> args{};
       for (const T &aut : all_) {
         args.push_back(&aut);
