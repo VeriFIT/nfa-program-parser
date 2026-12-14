@@ -153,8 +153,10 @@ public:
         break;
       case EMPTINESS_CHECK: {
         const T &aut{operand(call, 0)};
-        const bool empty{
-            timed("emptiness_check", [&] { return instance_.is_empty(aut); })};
+        // Not an operation: 'operation' keeps its meaning, 'answer' adds it.
+        const bool empty{bench::measure_auto(
+            "emptiness_check", [&] { return instance_.is_empty(aut); }, false,
+            &timed_)};
         bench::detail::print_seconds("answer", timed_);
         const auto size = instance_.size(aut);
         const auto [states, transitions] = size;
