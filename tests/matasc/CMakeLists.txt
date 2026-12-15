@@ -34,6 +34,12 @@ matasc_test(nft-inputs-rest ${nft} nft-inputs-rest ARGS a-to-b-b-to-c.mata ident
 matasc_test(nft-inputs-left-over ${nft} nft-operations
     ARGS a-to-b-b-to-c.mata identity-a.mata identity-a.mata STATUS 2
     STDERR "error: the inputs hold 4 automata, of which the declarations take 3")
+# The complement covers symbols only another input uses, in both mata backends.
+matasc_test(complement-shared-alphabet ${nfa} complement-shared-alphabet ARGS ab-star.mata c.mata)
+if (TARGET mata-intv-emp-interpreter)
+    matasc_test(intv-complement-shared-alphabet mata-intv-emp-interpreter complement-shared-alphabet
+        ARGS ab-star.mata c.mata)
+endif()
 matasc_test(time-once ${nfa} time-once ARGS ab-star.mata)
 matasc_test(time-auto ${nfa} time-auto ARGS ab-star.mata)
 matasc_test(param ${nfa} param ARGS --param=label=hello --param=flag=true)
