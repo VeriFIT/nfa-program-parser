@@ -1,0 +1,8 @@
+; The complement of an input is taken over the symbols of all inputs, not only
+; its own: 'c' is not in a b*, so it is in the complement of a b*.
+(mata-script "0.1.0")
+(declare-input ab Nfa) ; a b*
+(declare-input c Nfa)  ; c
+(check "c-in-complement" (nfa:included? c (nfa:complement ab)))
+(check "complement-meets-c"
+  (not (nfa:language-empty? (nfa:intersection c (nfa:complement ab)))))

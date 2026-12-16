@@ -7,6 +7,12 @@ if (MATA_INTERPRETERS)
         interpreter_mata_bdd.cc)
     add_executable(mata-nft-emp-interpreter
         interpreter_mata_nft.cc)
+    # Interval NFAs (mata::nfaintv) arrived in mata v1.32.45-dev.377.
+    if (EXISTS ${MATA_INCLUDE_DIR}/mata/nfaintv/nfaintv.hh)
+        add_executable(mata-intv-emp-interpreter
+            interpreter_mata_intv.cc)
+        target_include_directories(mata-intv-emp-interpreter PRIVATE ${MATA_INCLUDE_DIR})
+    endif()
 
     target_include_directories(debug-emp-interpreter PRIVATE ${MATA_INCLUDE_DIR})
     target_include_directories(mata-emp-interpreter PRIVATE ${MATA_INCLUDE_DIR})
@@ -22,6 +28,9 @@ if (MATA_INTERPRETERS)
     target_link_libraries(mata-emp-interpreter PUBLIC ${MATA_LINK})
     target_link_libraries(mata-bdd-emp-interpreter PUBLIC ${MATA_LINK})
     target_link_libraries(mata-nft-emp-interpreter PUBLIC ${MATA_LINK})
+    if (TARGET mata-intv-emp-interpreter)
+        target_link_libraries(mata-intv-emp-interpreter PUBLIC ${MATA_LINK})
+    endif()
 endif()
 
 if (VATA_INTERPRETER)
