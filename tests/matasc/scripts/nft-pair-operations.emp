@@ -1,0 +1,17 @@
+# The operations on the language of sequences of pairs, which Mata Script lacks.
+# The input holds a to b and b to c.
+load_automaton a-to-b
+load_automaton b-to-c
+same = inter a-to-b a-to-b
+is_empty same
+mismatch = inter a-to-b b-to-c
+is_empty mismatch
+# b to a: composed after a to b, it gives a to a.
+reverted = revert a-to-b
+is_empty reverted
+back = compose a-to-b reverted
+is_empty back
+deterministic = determinize a-to-b
+is_empty deterministic
+minimal = minimize a-to-b
+is_empty minimal

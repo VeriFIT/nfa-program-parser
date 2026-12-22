@@ -1,0 +1,21 @@
+mataparsing: <time>
+pairconversion: <time>
+construction: <time>
+construction: <time>
+construction: <time>
+compose: true
+compose-mismatch: true
+compose-folded: true
+image: true
+image-mismatch: true
+preimage: true
+preimage-mismatch: true
+domain: true
+range: true
+states: 2 trimmed: 2 2
+transitions: 1 trimmed: 1
+union: true
+union-of-languages: true
+concatenate: true
+concatenate-of-languages: true
+reduce: true

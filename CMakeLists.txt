@@ -89,7 +89,8 @@ endif()
 
 add_subdirectory(src/cpp)
 
-# The tests of the Mata Script interpreters run the ones on mata.
+# The tests of the Mata Script interpreters run the ones on mata, and those on
+# OpenFst and foma when they are built.
 option(BUILD_TESTING "Add the tests of the Mata Script interpreters to CTest" OFF)
 if (BUILD_TESTING AND MATA_INTERPRETERS)
     enable_testing()
