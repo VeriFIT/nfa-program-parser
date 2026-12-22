@@ -19,6 +19,9 @@
 // - union adds an epsilon arc (or a new start state with two) to the operands'
 //   start states, where mata's union_nondet() unites the initial states;
 //   concat adds epsilon arcs from the final states of the left operand.
+// - inter, determinize and minimize run on the arcs' pairs of labels encoded
+//   into single labels (OpenFst's algorithms take acceptors); revert is
+//   Reverse() and Invert(), mata's revert() swapping the tapes of every pair.
 //
 //   --normalize=no|yes  'yes' gives the results the form mata's have: the
 //       languages of image, preimage, domain and range and the result of
@@ -78,6 +81,7 @@
 #include <fst/matcher-fst.h>
 #include <fst/minimize.h>
 #include <fst/project.h>
+#include <fst/reverse.h>
 #include <fst/rmepsilon.h>
 #include <fst/union.h>
 #include <fst/vector-fst.h>
