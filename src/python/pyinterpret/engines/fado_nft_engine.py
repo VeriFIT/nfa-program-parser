@@ -147,6 +147,12 @@ class FadoNftEngine(engine_base.NftEngine):
         # trim() works in place.
         return _copy(aut).trim()
 
+    def revert(self, aut: Any) -> Any:
+        # reversal() reverses the transitions and swaps the tapes of every
+        # pair, as mata's revert(); FAdo has no pair-label intersection,
+        # determinization or minimization of transducers.
+        return _transducer(aut, "revert").reversal()
+
     def union(self, lhs: Any, rhs: Any) -> Any:
         _same_kind(lhs, rhs, "union")
         return _union(lhs, rhs) if _is_transducer(lhs) else lhs | rhs

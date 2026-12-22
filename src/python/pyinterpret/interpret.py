@@ -130,6 +130,10 @@ NFT_OPERATIONS = {
     "trim": "trim",
     "union": "uni",
     "concat": "concat",
+    "inter": "inter",
+    "revert": "revert",
+    "determinize": "determinize",
+    "minimize": "minimize",
 }
 
 
@@ -223,8 +227,13 @@ def run_nft(engine, program_src, files):
                 raise RuntimeError(f"the result of '{operation}' is not bound to a variable")
             if operation == "composeall":
                 call = lambda: fold(engine.compose, every)
-            elif operation in ("compose", "union", "concat"):
-                op = {"compose": engine.compose, "union": engine.union, "concat": engine.concat}[operation]
+            elif operation in ("compose", "union", "concat", "inter"):
+                op = {
+                    "compose": engine.compose,
+                    "union": engine.union,
+                    "concat": engine.concat,
+                    "inter": engine.inter,
+                }[operation]
                 operands = [operand(operation, params, i) for i in range(len(params))]
                 call = lambda: fold(op, operands)
             elif operation in ("image", "preimage"):

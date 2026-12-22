@@ -306,6 +306,21 @@ int main(int argc, char **argv) {
     instance.concat = [normal_or](const Nft &lhs, const Nft &rhs) {
       return normal_or(mata::nft::concatenate(lhs, rhs));
     };
+    // The pairs read as letters, epsilon included; trimmed, as OpenFst's
+    // Intersect connects and foma's fsm_intersect prunes.
+    instance.intersection = [jump](const Nft &lhs, const Nft &rhs) {
+      Nft result{mata::nft::intersection(lhs, rhs, nullptr, jump)};
+      result.trim();
+      return result;
+    };
+    instance.revert = [](const Nft &nft) { return mata::nft::revert(nft); };
+    instance.determinize = [](const Nft &nft) {
+      return mata::nft::determinize(nft);
+    };
+    instance.minimize = [](const Nft &nft) {
+      // The default jump mode: older mata versions have no jump parameter.
+      return mata::nft::minimize(nft);
+    };
     instance.is_empty = [](const Nft &nft) { return nft.is_lang_empty(); };
     instance.size = [](const Nft &nft) {
       return std::pair{nft.num_of_states(), nft.delta.num_of_transitions()};
