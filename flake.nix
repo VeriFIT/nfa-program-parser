@@ -122,6 +122,12 @@
           };
         };
 
+        # The libraries of the optional OpenFst and foma interpreters.
+        nftLibraries = [
+          pkgs.openfst
+          pkgs.foma
+        ];
+
         pyinterpret = pkgs.python3Packages.buildPythonApplication {
           pname = "pyinterpret";
           version = "1.0.0";
@@ -188,6 +194,10 @@
             pkgs.zlib
             pythonEnv
           ];
+
+          # For OPENFST_INTERPRETER and FOMA_INTERPRETER; buildInputs, so CMake
+          # finds them.
+          buildInputs = nftLibraries;
         };
       }
     );
