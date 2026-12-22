@@ -31,6 +31,7 @@ enum OPERATION {
   INCLUSION_CHECK,
   EQUIVALENCE_CHECK,
   WORDS_OF_LENGTHS,
+  EXISTS,
 
   // Of transducers (nft_interpreter.h).
   COMPOSE,
@@ -62,6 +63,7 @@ const std::map<std::string, OPERATION> STR_OP = {
     {"is_empty", EMPTINESS_CHECK},
     {"incl", INCLUSION_CHECK},
     {"words_of_lengths", WORDS_OF_LENGTHS},
+    {"exists", EXISTS},
 
     {"compose", COMPOSE},
     {"composeall", COMPOSEALL},

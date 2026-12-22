@@ -49,7 +49,8 @@ inline mata::IntermediateAut load_intermediate(const std::string &filename) {
 }
 
 /// Loads @p files as NFAs over the one @p alphabet, mintermizing them together
-/// when any has a bitvector alphabet. Times 'mataparsing' and 'mataminterm'.
+/// when any has a bitvector alphabet. Times 'mataparsing', 'mataminterm' and
+/// 'mataconstruction'; reports the number of 'minterms' of bitvector inputs.
 inline std::vector<mata::nfa::Nfa>
 load_nfas(const std::vector<std::string> &files,
           const std::shared_ptr<mata::OnTheFlyAlphabet> &alphabet) {
@@ -66,11 +67,17 @@ load_nfas(const std::vector<std::string> &files,
   if (bitvector) {
     auts = measure("mataminterm", [&] { return mata::Mintermization{}.mintermize(auts); });
   }
-  std::vector<mata::nfa::Nfa> nfas{};
-  for (const mata::IntermediateAut &aut : auts) {
-    mata::nfa::Nfa nfa{mata::nfa::builder::construct(aut, alphabet.get())};
-    share_alphabet(nfa.alphabet, alphabet);
-    nfas.push_back(std::move(nfa));
+  std::vector<mata::nfa::Nfa> nfas{measure("mataconstruction", [&] {
+    std::vector<mata::nfa::Nfa> constructed{};
+    for (const mata::IntermediateAut &aut : auts) {
+      mata::nfa::Nfa nfa{mata::nfa::builder::construct(aut, alphabet.get())};
+      share_alphabet(nfa.alphabet, alphabet);
+      constructed.push_back(std::move(nfa));
+    }
+    return constructed;
+  })};
+  if (bitvector) {
+    report("minterms", alphabet->get_number_of_symbols());
   }
   return nfas;
 }

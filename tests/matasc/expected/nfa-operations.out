@@ -1,4 +1,5 @@
 mataparsing: <time>
+mataconstruction: <time>
 intersection-is-ab: true
 union-is-universal: true
 concatenation-included: true

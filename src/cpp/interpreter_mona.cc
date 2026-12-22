@@ -229,12 +229,16 @@ int main(int argc, char **argv) {
   const std::string program{argv[1]};
   const std::vector<std::string> automata(argv + 2, argv + argc);
 
-  bdd_init();
-
   Instance<Dfa> inst;
+  // The BDD index of the bitvector's first variable, after the choices, and
+  // the number of the bitvector's variables, which 'exists' quantifies.
+  static unsigned first_var{0};
+  static std::size_t num_of_vars{0};
   inst.load = [](const std::vector<std::string> &files) {
     const bench::bits::Inputs inputs{bench::bits::load(files)};
+    num_of_vars = inputs.variables.size();
     return bench::measure("construction", [&] {
+      bdd_init();
       bench::Robdd bdd{};
       // One number of choices for all, enough for the most targets of a state,
       // so that a variable of the bitvector has one index in every automaton.
@@ -254,6 +258,7 @@ int main(int argc, char **argv) {
       while ((std::size_t{1} << choices) < most_targets) {
         ++choices;
       }
+      first_var = choices;
       Loader loader{bdd, choices};
       std::vector<Dfa> dfas{};
       for (const bench::bits::Automaton &aut : inputs.automata) {
@@ -311,6 +316,22 @@ int main(int argc, char **argv) {
     return included;
   };
 
+  // MONA's projection, as for a quantifier: dfaProject determinizes itself.
+  inst.exists = [](const Dfa &dfa, const std::vector<unsigned> &vars) {
+    for (const unsigned var : vars) {
+      if (var >= num_of_vars) {
+        throw std::runtime_error("exists: no variable " + std::to_string(var));
+      }
+    }
+    return bench::measure("exists", [&] {
+      Dfa result{dfa};
+      for (const unsigned var : vars) {
+        result = own(dfaProject(result.get(), first_var + var));
+        result = own(dfaMinimize(result.get()));
+      }
+      return result;
+    });
+  };
   if (matasc::is_script(program)) {
     return run_script(program, inst, automata);
   }
