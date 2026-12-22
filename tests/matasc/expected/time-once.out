@@ -1,4 +1,5 @@
 mataparsing: <time>
+mataconstruction: <time>
 parsing: <time>
 evaluated
 nfa:determinize: <time>
