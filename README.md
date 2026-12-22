@@ -82,7 +82,8 @@ because a library's language is its transducer type; `nfa:equivalent?` is two in
 reject automata; times are printed with 9 significant digits rather than 6 fractional ones.
 
 The tests run scripts on the interpreters on mata, and on OpenFst and foma when they are built: `cmake -DBUILD_TESTING=ON`
-(with `-DOPENFST_INTERPRETER=ON -DFOMA_INTERPRETER=ON`) and `ctest` in the build directory.
+(with `-DOPENFST_INTERPRETER=ON -DFOMA_INTERPRETER=ON`) and `ctest` in the build directory. `nix flake check` builds every
+interpreter and runs the tests.
 
 # Mata Script in the Python interpreter
 
