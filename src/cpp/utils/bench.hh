@@ -152,10 +152,12 @@ template <typename F> std::invoke_result_t<F &> measure_repeated(std::string_vie
 /// @p step_of_operation is false, as 'operation' too. A call of 10 ms or more
 /// is timed once; a shorter one as the median over 5 batches of at least 10 ms
 /// of the time per call, as measure_repeated() does. @p f must not modify its
-/// inputs. Returns the result of the first call.
+/// inputs. Returns the result of the first call; adds the printed time to
+/// @p total unless it is null.
 template <typename F>
 std::invoke_result_t<F &> measure_auto(std::string_view name, F &&f,
-                                       const bool step_of_operation = true) {
+                                       const bool step_of_operation = true,
+                                       Seconds *total = nullptr) {
   detail::check_name(name);
   const auto start{Clock::now()};
   std::invoke_result_t<F &> result = std::invoke(f);
@@ -163,6 +165,9 @@ std::invoke_result_t<F &> measure_auto(std::string_view name, F &&f,
   detail::print_seconds(name, time);
   if (step_of_operation) {
     detail::print_seconds("operation", time);
+  }
+  if (total != nullptr) {
+    *total += time;
   }
   return result;
 }
