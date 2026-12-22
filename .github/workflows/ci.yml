@@ -1,0 +1,47 @@
+name: ci
+
+# Branches are covered by their pull requests; a bare 'push' would run twice.
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# A new push to a pull request supersedes its running check.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The C++ and Python packages, and every check the flake defines: the C++
+  # interpreters, those on OpenFst and foma too, with their CTest suite.
+  flake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@main
+      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Check the flake
+        run: nix flake check --print-build-logs
+      - name: Build the interpreters
+        run: nix build --no-link --print-build-logs .#emp-interpreter .#pyinterpret
+  # The same code built and run as a developer would, in the development shell.
+  # The interpreters on OpenFst and foma are covered by the flake job.
+  dev-shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@main
+      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Build and test the C++ interpreters
+        run: |
+          nix develop --command bash -euo pipefail -c '
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+            cmake --build build --parallel 2
+            ctest --test-dir build --output-on-failure
+          '
+      - name: Test the Python interpreter
+        run: |
+          nix develop --command python -m unittest discover \
+            --start-directory src/python/tests --top-level-directory src/python
