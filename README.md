@@ -2,9 +2,9 @@
 
   1. `libmata` installed using `sudo make install` (see [Mata homepage](https://github.com/VeriFIT/mata))
 
-Alternatively, `nix develop` drops you into a shell with `libmata` and the
-Python dependencies already available, and `nix build` / `nix run` produce
-the C++ and Python interpreters directly (see `flake.nix`).
+Alternatively, `nix develop` drops you into a shell with `libmata`, OpenFst,
+foma and the Python dependencies already available, and `nix build` / `nix run`
+produce the C++ and Python interpreters directly (see `flake.nix`).
 
 # Comparing transducer sizes
 
@@ -81,7 +81,9 @@ error; running out of memory aborts, as with `.emp` programs.
 because a library's language is its transducer type; `nfa:equivalent?` is two inclusion checks; `to-string` and `=`
 reject automata; times are printed with 9 significant digits rather than 6 fractional ones.
 
-The tests run scripts on the interpreters on mata: `cmake -DBUILD_TESTING=ON` and `ctest` in the build directory.
+The tests run scripts on the interpreters on mata, and on OpenFst and foma when they are built: `cmake -DBUILD_TESTING=ON`
+(with `-DOPENFST_INTERPRETER=ON -DFOMA_INTERPRETER=ON`) and `ctest` in the build directory. `nix flake check` builds every
+interpreter and runs the tests.
 
 # Mata Script in the Python interpreter
 

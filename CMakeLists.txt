@@ -79,7 +79,9 @@ if (OPENFST_INTERPRETER)
     find_path(OPENFST_INCLUDE_DIR NAMES fst/fstlib.h REQUIRED)
 endif()
 if (FOMA_INTERPRETER)
-    find_library(LIBFOMA foma REQUIRED)
+    # Only the static libfoma exports g_minimal, which the interpreter sets: the
+    # shared one is built with -fvisibility=hidden.
+    find_library(LIBFOMA NAMES libfoma.a REQUIRED)
     find_path(FOMA_INCLUDE_DIR NAMES fomalib.h REQUIRED)
     # A static libfoma reads compressed networks with zlib.
     find_package(ZLIB REQUIRED)
@@ -87,7 +89,8 @@ endif()
 
 add_subdirectory(src/cpp)
 
-# The tests of the Mata Script interpreters run the ones on mata.
+# The tests of the Mata Script interpreters run the ones on mata, and those on
+# OpenFst and foma when they are built.
 option(BUILD_TESTING "Add the tests of the Mata Script interpreters to CTest" OFF)
 if (BUILD_TESTING AND MATA_INTERPRETERS)
     enable_testing()

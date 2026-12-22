@@ -122,6 +122,30 @@
           };
         };
 
+        # The libraries of the optional OpenFst and foma interpreters.
+        nftLibraries = [
+          pkgs.openfst
+          pkgs.foma
+        ];
+
+        # Every interpreter, those on OpenFst and foma too, built and tested.
+        interpreterTests = empInterpreter.overrideAttrs (old: {
+          pname = "nfa-emp-interpreter-tests";
+          # A static libfoma reads compressed networks with zlib.
+          buildInputs = old.buildInputs ++ nftLibraries ++ [ pkgs.zlib ];
+          cmakeFlags = old.cmakeFlags ++ [
+            "-DBUILD_TESTING=ON"
+            "-DOPENFST_INTERPRETER=ON"
+            "-DFOMA_INTERPRETER=ON"
+          ];
+          doCheck = true;
+          installPhase = ''
+            runHook preInstall
+            touch "$out"
+            runHook postInstall
+          '';
+        });
+
         pyinterpret = pkgs.python3Packages.buildPythonApplication {
           pname = "pyinterpret";
           version = "1.0.0";
@@ -159,6 +183,8 @@
           pyinterpret = pyinterpret;
         };
 
+        checks.interpreters = interpreterTests;
+
         apps = {
           default = {
             type = "app";
@@ -188,6 +214,10 @@
             pkgs.zlib
             pythonEnv
           ];
+
+          # For OPENFST_INTERPRETER and FOMA_INTERPRETER; buildInputs, so CMake
+          # finds them.
+          buildInputs = nftLibraries;
         };
       }
     );
