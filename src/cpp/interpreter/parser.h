@@ -42,6 +42,7 @@ enum OPERATION {
   PROJECT_RANGE,
   INVERT,
   TRIM,
+  REVERT,
 };
 
 const std::map<std::string, OPERATION> STR_OP = {
@@ -70,6 +71,7 @@ const std::map<std::string, OPERATION> STR_OP = {
     {"range", PROJECT_RANGE},
     {"invert", INVERT},
     {"trim", TRIM},
+    {"revert", REVERT},
 };
 
 typedef std::string Term; // variable or regex

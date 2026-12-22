@@ -138,6 +138,32 @@ int main(int argc, char **argv) {
     instance.concat = [](const Fsm &lhs, const Fsm &rhs) {
       return own(fsm_concat(copy(lhs), copy(rhs)));
     };
+    // fsm_intersect() matches the arcs' pairs of symbols, but first minimizes
+    // both operands (whatever --minimal is), whose determinization takes
+    // epsilon closures: an arc of two epsilons is skipped there, where mata's
+    // intersection reads it as an ordinary letter.
+    instance.intersection = [](const Fsm &lhs, const Fsm &rhs) {
+      return own(fsm_intersect(copy(lhs), copy(rhs)));
+    };
+    // fsm_reverse() keeps every arc's input on the input tape; mata's revert()
+    // swaps the tapes of every pair, hence fsm_invert() too.
+    instance.revert = [](const Fsm &net) {
+      return own(fsm_invert(fsm_reverse(copy(net))));
+    };
+    instance.determinize = [](const Fsm &net) {
+      return own(fsm_determinize(copy(net)));
+    };
+    // Truly minimized whatever --minimal says (which only switches foma's own
+    // calls of fsm_minimize()), as mata's minimize() and OpenFst's Determinize
+    // + Minimize.
+    instance.minimize = [](const Fsm &net) {
+      fsm *result{copy(net)};
+      const int saved{g_minimal};
+      g_minimal = 1;
+      result = fsm_minimize(result);
+      g_minimal = saved;
+      return own(result);
+    };
     if (minimal == "yes") {
       instance.is_empty = [](const Fsm &net) {
         return fsm_isempty(net.get()) == 1;

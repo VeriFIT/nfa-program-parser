@@ -71,6 +71,7 @@
 #include <fst/determinize.h>
 #include <fst/dfs-visit.h>
 #include <fst/encode.h>
+#include <fst/intersect.h>
 #include <fst/invert.h>
 #include <fst/lookahead-filter.h>
 #include <fst/lookahead-matcher.h>
@@ -135,6 +136,27 @@ StdVectorFst compose(const StdVectorFst& lhs, const StdVectorFst& rhs) {
 	StdVectorFst result{};
 	fst::Compose(lhs, fst::ArcSortFst<StdArc, fst::ILabelCompare<StdArc>>{rhs, fst::ILabelCompare<StdArc>{}}, &result);
 	return checked(std::move(result), "compose");
+}
+
+// OpenFst's Intersect, Determinize and Minimize take acceptors. A transducer
+// becomes one by encoding every arc's pair of labels into a single label
+// (fst/encode.h, EncodeMapper with kEncodeLabels), which Determinize then
+// treats as an ordinary symbol even when both labels are epsilon, exactly as
+// mata's intersection/determinize/minimize read the pairs. One mapper encodes
+// all the operands of an operation: copies of it share its table, so equal
+// pairs get equal labels.
+using PairEncoder = fst::EncodeMapper<StdArc>;
+
+StdVectorFst encode_pairs(const StdVectorFst& nft, const PairEncoder& mapper) {
+	StdVectorFst result{nft};
+	PairEncoder encode{mapper};
+	fst::Encode(&result, &encode);
+	return result;
+}
+
+StdVectorFst decode_pairs(StdVectorFst&& encoded, const PairEncoder& mapper) {
+	fst::Decode(&encoded, mapper);
+	return std::move(encoded);
 }
 
 // Label lookahead composition, as compose.h's ComposeFst::CreateBase() sets
@@ -381,6 +403,42 @@ int main(int argc, char** argv) {
 			StdVectorFst result{lhs};
 			fst::Concat(&result, rhs);
 			return normal(checked(std::move(result), "concat"));
+		};
+		instance.intersection = [](const StdVectorFst& lhs, const StdVectorFst& rhs) {
+			PairEncoder encoder{fst::kEncodeLabels};
+			const StdVectorFst encoded_lhs{encode_pairs(lhs, encoder)};
+			const StdVectorFst encoded_rhs{encode_pairs(rhs, encoder)};
+			StdVectorFst result{};
+			// Intersect needs one operand sorted by input label, as Compose does.
+			fst::Intersect(
+				encoded_lhs,
+				fst::ArcSortFst<StdArc, fst::ILabelCompare<StdArc>>{encoded_rhs, fst::ILabelCompare<StdArc>{}}, &result
+			);
+			return decode_pairs(checked(std::move(result), "inter"), encoder);
+		};
+		// Reverse() alone would reverse the sequence of pairs but keep each pair's
+		// input on the input tape; mata's revert() reverses the flattened word,
+		// which swaps the tapes of every pair too. Invert() restores that.
+		instance.revert = [](const StdVectorFst& nft) {
+			StdVectorFst result{};
+			fst::Reverse(nft, &result);
+			fst::Invert(&result);
+			return checked(std::move(result), "revert");
+		};
+		instance.determinize = [](const StdVectorFst& nft) {
+			PairEncoder encoder{fst::kEncodeLabels};
+			StdVectorFst result{};
+			fst::Determinize(encode_pairs(nft, encoder), &result);
+			return decode_pairs(checked(std::move(result), "determinize"), encoder);
+		};
+		// Minimal deterministic, as mata's minimize(): Minimize() on a
+		// non-deterministic input would not give the minimal one.
+		instance.minimize = [](const StdVectorFst& nft) {
+			PairEncoder encoder{fst::kEncodeLabels};
+			StdVectorFst result{};
+			fst::Determinize(encode_pairs(nft, encoder), &result);
+			fst::Minimize(&result);
+			return decode_pairs(checked(std::move(result), "minimize"), encoder);
 		};
 		instance.is_empty = [](const StdVectorFst& nft) { return is_empty(nft); };
 		instance.size = [](const StdVectorFst& nft) {

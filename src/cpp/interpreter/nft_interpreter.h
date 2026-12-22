@@ -15,7 +15,20 @@
 //   <var> = trim t          without the states on no accepting run
 //   <var> = union a b...    the union, folded
 //   <var> = concat a b...   the concatenation, folded
+//   <var> = inter a b...    the intersection, folded, trimmed
+//   <var> = revert a        the pairs in reverse order, each pair's tapes
+//                           swapped (mata's reversal of the flattened word)
+//   <var> = determinize a   deterministic, the pairs read as letters
+//   <var> = minimize a      the minimal deterministic one of the same language
 //   is_empty a              prints 'result: true|false' and the size of a
+//
+// inter, determinize and minimize work on the language of sequences of pairs:
+// two arcs match only when both their tapes read the same symbol, and a pair
+// of epsilons is an ordinary letter, not an arc to skip. A library whose
+// transducers cannot intersect (OpenFst's Intersect takes acceptors) encodes
+// every arc's pair of labels into one label, runs the acceptor operation and
+// decodes. revert keeps the pairs whole: it is NOT OpenFst's Reverse alone,
+// which would keep each pair's input on the input tape.
 //
 // '--dump=FILE' writes every automaton is_empty checks to FILE, in order, as
 // an '@NFT-explicit' section of two levels (a language as its identity), so
@@ -74,6 +87,10 @@ template <typename T> struct NftInstance {
   std::function<T(const T &)> trim;
   std::function<T(const T &, const T &)> uni;
   std::function<T(const T &, const T &)> concat;
+  std::function<T(const T &, const T &)> intersection;
+  std::function<T(const T &)> revert;
+  std::function<T(const T &)> determinize;
+  std::function<T(const T &)> minimize;
   std::function<bool(const T &)> is_empty;
   /// The states and transitions of @p aut in the library's representation.
   std::function<std::pair<size_t, size_t>(const T &aut)> size;
@@ -223,6 +240,14 @@ private:
       return static_cast<bool>(instance_.uni);
     case CONCAT:
       return static_cast<bool>(instance_.concat);
+    case INTERSECTION:
+      return static_cast<bool>(instance_.intersection);
+    case REVERT:
+      return static_cast<bool>(instance_.revert);
+    case DETERMINIZE:
+      return static_cast<bool>(instance_.determinize);
+    case MINIMIZE:
+      return static_cast<bool>(instance_.minimize);
     case EMPTINESS_CHECK:
       return instance_.is_empty && instance_.size;
     default:
@@ -338,6 +363,22 @@ private:
     case TRIM: {
       const T &aut{operand(call, 0)};
       return timed("trim", [&] { return instance_.trim(aut); });
+    }
+    case INTERSECTION: {
+      const std::vector<const T *> args{operands(call)};
+      return timed("inter", [&] { return fold(instance_.intersection, args); });
+    }
+    case REVERT: {
+      const T &aut{operand(call, 0)};
+      return timed("revert", [&] { return instance_.revert(aut); });
+    }
+    case DETERMINIZE: {
+      const T &aut{operand(call, 0)};
+      return timed("determinize", [&] { return instance_.determinize(aut); });
+    }
+    case MINIMIZE: {
+      const T &aut{operand(call, 0)};
+      return timed("minimize", [&] { return instance_.minimize(aut); });
     }
     default:
       throw std::runtime_error("operation '" + op_name(call.operation) +

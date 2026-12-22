@@ -195,6 +195,26 @@ class NftEngine(abc.ABC, metaclass=EngineMeta):
     def concat(self, lhs: Any, rhs: Any) -> Any:
         pass
 
+    # Optional operations, which an engine without them leaves unimplemented.
+    # They read the transducer as a language of sequences of pairs: two arcs
+    # match only when both tapes read the same symbol, and a pair of epsilons
+    # is an ordinary letter.
+    def inter(self, lhs: Any, rhs: Any) -> Any:
+        """The pairs accepted by both, trimmed."""
+        raise RuntimeError("inter is not supported by this engine")
+
+    def revert(self, aut: Any) -> Any:
+        """The pairs in reverse order, each pair's tapes swapped."""
+        raise RuntimeError("revert is not supported by this engine")
+
+    def determinize(self, aut: Any) -> Any:
+        """Deterministic, the pairs read as letters."""
+        raise RuntimeError("determinize is not supported by this engine")
+
+    def minimize(self, aut: Any) -> Any:
+        """The minimal deterministic transducer of the same pair language."""
+        raise RuntimeError("minimize is not supported by this engine")
+
     @abc.abstractmethod
     def is_empty(self, aut: Any) -> bool:
         """No accepted pair or word."""
