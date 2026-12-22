@@ -9,7 +9,7 @@
     # against (shared_ptr<Alphabet>, unite_nondet_with, minimize_hopcroft, ...).
     # Bump deliberately: `devel` has broken this interpreter's API before.
     tools-mata = {
-      url = "github:VeriFIT/mata/v1.32.45-dev.39";
+      url = "github:VeriFIT/mata/v1.32.45-dev.427";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -75,10 +75,15 @@
             url = "https://files.pythonhosted.org/packages/aa/4d/515319c5a46ce309cdd29c0670c753b9564ad32aa0f4ff020573d7851710/fado-2.2.0-py3-none-any.whl";
             hash = "sha256-Tzgt9mAXwklq5ARrYi7/pYzrL4Sasn43d+sP5/V6Jf0=";
           };
-          propagatedBuildInputs = [ pkgs.python3Packages.deprecation ];
-          pythonImportsCheck = [ "FAdo.fa" ];
-          # The wheel also declares extras (visualization, SAT solving,
-          # notebooks, ...) that pyinterpret's FAdo.fa usage never touches.
+          propagatedBuildInputs = with pkgs.python3Packages; [
+            deprecation
+            # FAdo.transducers imports FAdo.fl, which needs bitarray and z3.
+            bitarray
+            z3-solver
+          ];
+          pythonImportsCheck = [ "FAdo.fa" "FAdo.transducers" ];
+          # The wheel also declares extras (visualization, notebooks, ...) that
+          # pyinterpret's FAdo.fa and FAdo.transducers usage never touches.
           dontCheckRuntimeDeps = true;
         };
 
