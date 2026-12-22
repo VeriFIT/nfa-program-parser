@@ -79,7 +79,9 @@ if (OPENFST_INTERPRETER)
     find_path(OPENFST_INCLUDE_DIR NAMES fst/fstlib.h REQUIRED)
 endif()
 if (FOMA_INTERPRETER)
-    find_library(LIBFOMA foma REQUIRED)
+    # Only the static libfoma exports g_minimal, which the interpreter sets: the
+    # shared one is built with -fvisibility=hidden.
+    find_library(LIBFOMA NAMES libfoma.a REQUIRED)
     find_path(FOMA_INCLUDE_DIR NAMES fomalib.h REQUIRED)
     # A static libfoma reads compressed networks with zlib.
     find_package(ZLIB REQUIRED)
