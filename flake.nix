@@ -9,7 +9,7 @@
     # against (shared_ptr<Alphabet>, unite_nondet_with, minimize_hopcroft, ...).
     # Bump deliberately: `devel` has broken this interpreter's API before.
     tools-mata = {
-      url = "github:VeriFIT/mata/v1.32.45-dev.39";
+      url = "github:VeriFIT/mata/v1.32.45-dev.427";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
